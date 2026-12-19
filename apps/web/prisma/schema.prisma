@@ -1,0 +1,98 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  sessions     Session[]
+}
+
+// 세션 토큰은 쿠키에만 있고 DB에는 해시만 둔다.
+model Session {
+  id        String   @id // sha256(token)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Template {
+  id         String   @id @default(cuid())
+  name       String
+  outlineText String
+  nodesJson  String   // parseOutline 결과(JSON)
+  splitJson  String   // SplitSpec(JSON)
+  workDays   String   // "1,2,3,4,5"
+  createdAt  DateTime @default(now())
+  runs       Run[]
+}
+
+model Target {
+  id        String   @id @default(cuid())
+  name      String
+  kind      String   @default("client")
+  createdAt DateTime @default(now())
+  runs      Run[]
+}
+
+model Run {
+  id           String     @id @default(cuid())
+  templateId   String
+  template     Template   @relation(fields: [templateId], references: [id])
+  targetId     String
+  target       Target     @relation(fields: [targetId], references: [id], onDelete: Cascade)
+  startDate    String     // YYYY-MM-DD
+  endDate      String
+  workDays     String
+  holidays     String     @default("")
+  internalNote String     @default("") // 대상에게 절대 보이지 않는다
+  createdAt    DateTime   @default(now())
+  items        RunItem[]
+  links        ShareLink[]
+
+  @@index([targetId])
+}
+
+model RunItem {
+  id        String    @id @default(cuid())
+  runId     String
+  run       Run       @relation(fields: [runId], references: [id], onDelete: Cascade)
+  seq       Int
+  unitId    String
+  title     String
+  weight    Float
+  startDate String
+  dueDate   String
+  locked    Boolean   @default(false)
+  done      Boolean   @default(false)
+  doneAt    DateTime?
+
+  @@unique([runId, unitId])
+  @@index([runId, seq])
+}
+
+// 링크 토큰은 만들 때 한 번만 보여 주고 DB에는 해시만 둔다.
+model ShareLink {
+  id           String    @id @default(cuid())
+  runId        String
+  run          Run       @relation(fields: [runId], references: [id], onDelete: Cascade)
+  tokenHash    String    @unique
+  label        String    @default("")
+  expiresAt    DateTime?
+  revokedAt    DateTime?
+  viewCount    Int       @default(0)
+  lastViewedAt DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([runId])
+}

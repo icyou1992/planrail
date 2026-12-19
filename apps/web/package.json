@@ -1,0 +1,27 @@
+{
+  "name": "@planrail/web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -p 3100",
+    "build": "prisma generate && next build",
+    "start": "next start -p 3100",
+    "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
+    "test": "node --import tsx --test src/server/*.test.ts src/lib/*.test.ts src/app/*.test.ts",
+    "db:migrate": "prisma migrate dev"
+  },
+  "dependencies": {
+    "@planrail/outline": "workspace:*",
+    "@planrail/schedule": "workspace:*",
+    "@prisma/client": "^6.1.0",
+    "next": "^15.1.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "prisma": "^6.1.0"
+  }
+}

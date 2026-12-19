@@ -1,0 +1,14 @@
+node_modules
+dist
+.env
+.env.*
+!.env.example
+*.log
+.next
+*.db
+*.db-journal
+*.tsbuildinfo
+
+# 작성자 환경 전용(사설망 배포·사용 기록) — 공개하지 않는다
+deploy/
+R3-LOG.md
