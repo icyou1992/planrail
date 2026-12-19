@@ -1,16 +1,16 @@
 # Planrail
 
-Run the same plan for many customers, and give each one a link that shows their progress — nothing else.
+Run the same project template for many customers, and give each project a link that shows its progress — nothing else.
 
 [한국어](README.ko.md)
 
-Planrail is a small self-hosted tool for repeatable plans (customer onboarding, implementation, coaching):
+Planrail is a small self-hosted tool for repeatable projects (customer onboarding, implementation, coaching). It uses OpenProject's vocabulary: project templates, projects, work packages and a Gantt chart.
 
-- Paste an outline (table of contents, phase list, checklist) to make a template.
-- Assign it to many targets at once; due dates are spread over your date range, skipping weekends and holidays.
-- See everyone on one timeline. Drag a bar to move that step and everything after it.
-- Tick items off; progress updates.
-- Create a read-only link per target. It shows progress, the next due item and completed item titles. Internal notes, other targets and the template are not in the response. Links expire and can be revoked.
+- Paste an outline (table of contents, phase list, checklist) to make a project template.
+- Apply it to many projects at once; due dates are spread over your date range, skipping weekends and holidays.
+- See every project on one Gantt chart. Drag a bar to move that work package and everything after it.
+- Tick work packages off; progress updates.
+- Create a read-only link per project. It shows progress, the next due work package and completed work package titles. Internal notes, other projects and the template are not in the response. Links expire and can be revoked.
 
 It is not a full project manager: no assignees, comments, file uploads, notifications or multi-workspace. If you need those, look at OpenProject or similar tools.
 

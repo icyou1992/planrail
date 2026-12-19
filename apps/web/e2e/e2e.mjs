@@ -78,7 +78,7 @@ await step("paste an outline, preview 4 units, save the template", async () => {
   await page.getByRole("button", { name: "Preview" }).click();
   const preview = page.getByTestId("preview");
   await preview.waitFor();
-  assert.match(await preview.innerText(), /4 units/);
+  assert.match(await preview.innerText(), /4 work packages/);
   assert.match(await preview.innerText(), /Requirements[\s\S]*Configuration[\s\S]*Training[\s\S]*Go-live/);
   await page.getByRole("button", { name: "Save template" }).click();
   await page.waitForURL(/\/templates\/[^/]+$/);
@@ -88,7 +88,7 @@ await step("assign to all five targets with a date range", async () => {
   await page.getByRole("button", { name: "✓ all" }).click();
   await page.fill('input[name="startDate"]', "2026-12-21");
   await page.fill('input[name="endDate"]', "2027-01-15");
-  await page.getByRole("button", { name: "Assign", exact: true }).click();
+  await page.getByRole("button", { name: "Apply template", exact: true }).click();
   await page.waitForURL(/\/timeline/);
 });
 
@@ -115,7 +115,7 @@ await step("dragging one bar moves it and the later ones for that target only, a
   assert.equal(await page.getByTestId("bar-Acme-u3").getAttribute("data-start"), "2027-01-06");
   assert.equal(await page.getByTestId("bar-Globex-u2").getAttribute("data-start"), "2026-12-28", "other targets untouched");
   assert.ok(await page.getByTestId("hatch-Acme-u4").count() > 0, "overflow past the plan end is hatched");
-  assert.match(await page.getByRole("status").innerText(), /plan end/i);
+  assert.match(await page.getByRole("status").innerText(), /finish date/i);
   await page.screenshot({ path: `${SHOTS}/timeline-dragged.png` });
   await page.reload();
   assert.equal(await page.getByTestId("bar-Acme-u2").getAttribute("data-start"), "2026-12-30");
