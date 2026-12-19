@@ -37,7 +37,8 @@ test("a link shows progress, the next due item and completed items — and nothi
   const link = await createShareLink(db, { runId: acme.runId, label: "for the customer" });
   const view = await publicView(db, link.token);
   assert.ok(view);
-  assert.deepEqual(view, {
+  const { gantt, ...summary } = view;
+  assert.deepEqual(summary, {
     targetName: "Acme Corp",
     percent: 25,
     doneCount: 1,
@@ -46,8 +47,16 @@ test("a link shows progress, the next due item and completed items — and nothi
     completed: ["Requirements"],
   });
 
+  assert.equal(gantt!.showBaseline, false);
+  assert.deepEqual(Object.keys(gantt!.rows[0]!).sort(), ["baselineDue", "baselineStart", "depth", "dueDate", "id", "kind", "progress", "startDate", "title"]);
+  assert.ok(gantt!.rows.every((r) => r.baselineStart === "" && r.baselineDue === ""), "baseline is not sent unless the link asks for it");
+  const withBaseline = await createShareLink(db, { runId: acme.runId, showBaseline: true });
+  assert.equal((await publicView(db, withBaseline.token))!.gantt!.rows[1]!.baselineDue, "2026-12-25");
+  await db.shareLink.update({ where: { id: withBaseline.id }, data: { showGantt: false } }); // 업그레이드 전에 만든 링크
+  assert.equal((await publicView(db, withBaseline.token))!.gantt, null);
+
   const text = JSON.stringify(view);
-  for (const secret of [SECRET_NOTE, OTHER_TARGET, TEMPLATE_NAME, "for the customer", acme.runId, other.runId, "u1", "internalNote"]) {
+  for (const secret of [SECRET_NOTE, OTHER_TARGET, TEMPLATE_NAME, "for the customer", acme.runId, other.runId, "internalNote", "weight", "locked"]) {
     assert.ok(!text.includes(secret), `leaked: ${secret}`);
   }
 });

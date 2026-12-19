@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useRef } from "react";
-import type { FormState } from "../actions";
+import type { FormState } from "../../actions";
 
 export function TargetsForm({ action, labels }: { action: (prev: FormState, data: FormData) => Promise<FormState>; labels: { title: string; help: string; add: string; error: string; duplicates: string } }) {
   const [state, formAction, pending] = useActionState(action, {} as FormState);

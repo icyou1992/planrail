@@ -6,3 +6,4 @@ export * from "./plan.ts";
 export * from "./steps.ts";
 export * from "./shift.ts";
 export * from "./exceptions.ts";
+export * from "./deps.ts";

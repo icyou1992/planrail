@@ -11,8 +11,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <>
       <header className="nav">
         <strong>{t("appName")}</strong>
-        <Link href="/timeline">{t("navTimeline")}</Link>
-        <Link href="/">{t("navTemplates")} · {t("navTargets")}</Link>
+        <Link href="/">{t("navTimeline")}</Link>
+        <Link href="/manage">{t("navManage")}</Link>
         <span className="spacer" />
         <form action={setLanguageAction}>
           <input type="hidden" name="lang" value={locale === "ko" ? "en" : "ko"} />

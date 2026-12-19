@@ -121,3 +121,29 @@ export function splitOutline(nodes: readonly PlanNode[], spec: SplitSpec): Unit[
   }
   return units;
 }
+
+export type Phase = { id: string; title: string; parentId: string | null };
+export type Tree = { phases: Phase[]; units: (Unit & { parentId: string | null })[] };
+
+/**
+ * splitOutline 과 같은 단위에 «윗단계» 를 붙인다. level 모드 2·3단계에서만 단계가 생기고,
+ * equal·manual 모드는 묶음이 단계 경계를 넘을 수 있어 평면이다.
+ */
+export function splitTree(nodes: readonly PlanNode[], spec: SplitSpec): Tree {
+  const units = splitOutline(nodes, spec);
+  if (spec.mode !== "level") return { phases: [], units: units.map((u) => ({ ...u, parentId: null })) };
+  const phases: Phase[] = [];
+  const parents: (string | null)[] = [];
+  const walk = (list: readonly PlanNode[], depth: number, parentId: string | null) => {
+    for (const node of list) {
+      if (depth === spec.level || isLeaf(node)) parents.push(parentId); // splitOutline 과 같은 순회 순서
+      else {
+        const id = `p${phases.length + 1}`;
+        phases.push({ id, title: node.title, parentId });
+        walk(node.children ?? [], depth + 1, id);
+      }
+    }
+  };
+  walk(nodes, 1, null);
+  return { phases, units: units.map((u, i) => ({ ...u, parentId: parents[i] ?? null })) };
+}

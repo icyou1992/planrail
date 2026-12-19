@@ -2,14 +2,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "../../../../server/db";
 import { AppError } from "../../../../server/errors";
-import { getRun, percentDone } from "../../../../server/runs";
+import { getRun } from "../../../../server/runs";
+import { percentOf } from "../../../../lib/tree";
 import { parseWorkDays } from "../../../../server/templates";
 import { getT } from "../../../../server/web";
 import { messages } from "../../../../lib/messages";
-import { deleteRunAction } from "../../../actions";
+import { deleteRunAction, rebaselineAction } from "../../../actions";
 import { DeleteButton } from "../../../ui";
 import { WorkDays } from "../../../WorkDays";
-import { Checklist } from "./Checklist";
+import { RebaselineButton } from "./RebaselineButton";
 import { NoteForm } from "./NoteForm";
 import { LinkManager } from "./LinkManager";
 import { SettingsForm } from "./SettingsForm";
@@ -32,21 +33,19 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
     status: l.revokedAt ? "revoked" : l.expiresAt && l.expiresAt.getTime() <= now ? "expired" : "active",
   }));
   const m = messages[locale];
-  const items = run.items.map((i) => ({ unitId: i.unitId, title: i.title, startDate: i.startDate, dueDate: i.dueDate, done: i.done, locked: i.locked }));
-  const checklistKeys = ["done", "locked", "edit", "editTitle", "title", "startDate", "dueDate", "saveChanges", "close", "delete", "addAfter", "addWorkPackage", "add", "confirmDeleteItem", "errInvalid", "errNotFound", "errConflict"] as const;
   return (
     <>
-      <p><Link href="/timeline">← {t("timelineTitle")}</Link></p>
+      <p><Link href="/">← {t("timelineTitle")}</Link></p>
       <h1>{run.target.name}</h1>
-      <p className="muted"><Link href={`/templates/${run.templateId}`}>{run.template.name}</Link> · {run.startDate} → {run.endDate} · {t("percentDone", { n: percentDone(run.items) })}</p>
-      <section className="card">
-        <h2>{t("checklist")}</h2>
-        <Checklist runId={run.id} runName={`${run.target.name} · ${run.template.name}`} items={items} defaultDate={run.endDate} labels={Object.fromEntries(checklistKeys.map((k) => [k, m[k]]))} />
-      </section>
+      <p className="muted"><Link href={`/templates/${run.templateId}`}>{run.template.name}</Link> · {run.startDate} → {run.endDate} · {t("percentDone", { n: percentOf(run.items) })}</p>
+      <p className="row">
+        <Link className="button" href={`/?run=${run.id}`}>{t("gantt")}</Link>
+        <RebaselineButton action={rebaselineAction} id={run.id} confirm={t("confirmRebaseline")} label={t("rebaseline")} done={t("saved")} error={t("errInvalid")} />
+      </p>
       <section className="card">
         <h2>{t("settings")}</h2>
         <p className="muted">{t("settingsHelp")}</p>
-        <SettingsForm runId={run.id} startDate={run.startDate} endDate={run.endDate} holidays={run.holidays.split(",").filter(Boolean).join(", ")} labels={{ start: t("startDate"), end: t("endDate"), holidays: t("holidays"), save: t("saveChanges"), saved: t("saved"), error: t("errInvalid") }}>
+        <SettingsForm runId={run.id} startDate={run.startDate} endDate={run.endDate} holidays={run.holidays.split(",").filter(Boolean).join(", ")} labels={{ start: t("startDate"), end: t("endDate"), holidays: t("holidays"), save: t("saveChanges"), saved: t("saved"), error: t("errInvalid"), overflowNote: t("overflowNote"), redistributeConflict: t("redistributeConflict") }}>
           <WorkDays locale={locale} legend={t("workDays")} selected={parseWorkDays(run.workDays)} />
         </SettingsForm>
       </section>
@@ -61,11 +60,11 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
           links={links}
           labels={{
             label: m.shareLabel, expiry: m.shareExpiry, create: m.createLink, shownOnce: m.linkShownOnce, none: m.noLinks, revoke: m.revoke,
-            active: m.statusActive, revoked: m.statusRevoked, expired: m.statusExpired, views: m.views, lastViewed: m.lastViewed, error: m.errInvalid,
+            active: m.statusActive, revoked: m.statusRevoked, expired: m.statusExpired, views: m.views, lastViewed: m.lastViewed, error: m.errInvalid, showBaseline: m.showBaselineOnLink, confirmRevoke: m.confirmRevoke,
           }}
         />
       </section>
-      <DeleteButton action={deleteRunAction} id={run.id} confirm={t("confirmDeleteRun")} label={t("deleteSchedule")} to="/timeline" errorText={t("errInvalid")} />
+      <DeleteButton action={deleteRunAction} id={run.id} confirm={t("confirmDeleteRun")} label={t("deleteSchedule")} to="/" errorText={t("errInvalid")} />
     </>
   );
 }

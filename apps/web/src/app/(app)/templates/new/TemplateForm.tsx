@@ -12,7 +12,7 @@ export function TemplateForm({ labels, initial }: Props) {
   const [name, setName] = useState(initial?.name ?? "");
   const [outlineText, setOutlineText] = useState(initial?.outlineText ?? "");
   const [mode, setMode] = useState<"level" | "equal">(start0?.mode === "equal" ? "equal" : "level");
-  const [level, setLevel] = useState<1 | 2 | 3>(start0?.mode === "level" ? start0.level : 1);
+  const [level, setLevel] = useState<1 | 2 | 3>(start0?.mode === "level" ? start0.level : 3);
   const [count, setCount] = useState(start0?.mode === "equal" ? start0.count : 4);
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);

@@ -1,5 +1,5 @@
 import { parseOutline, type OutlineNode } from "@planrail/outline";
-import { PlanError, splitOutline, toDayNumber, planUnits, MON_FRI, type SplitSpec, type Unit } from "@planrail/schedule";
+import { PlanError, splitOutline, splitTree, toDayNumber, planUnits, MON_FRI, type PlanItem, type SplitSpec, type Tree, type Unit } from "@planrail/schedule";
 import type { Db } from "./db";
 import { AppError } from "./errors";
 
@@ -175,9 +175,9 @@ export async function assignTemplate(
   const nodes = JSON.parse(tpl.nodesJson) as OutlineNode[];
   const split = JSON.parse(tpl.splitJson) as SplitSpec;
   const workDays = parseWorkDays((input.workDays ?? parseWorkDays(tpl.workDays)).join(","));
-  const units = translate(() => splitOutline(nodes, split));
-  const plan = translate(() => planUnits(units, { start: input.startDate, end: input.endDate, calendar: { workDays, holidays } }));
-
+  const tree = translate(() => splitTree(nodes, split));
+  const plan = translate(() => planUnits(tree.units, { start: input.startDate, end: input.endDate, calendar: { workDays, holidays } }));
+  const { rows, links } = layoutRun(tree, plan.items);
   return db.$transaction(async (tx) => {
     const found = await tx.target.findMany({ where: { id: { in: targetIds } }, select: { id: true } });
     if (found.length !== targetIds.length) throw new AppError("not_found", "target");
@@ -195,17 +195,8 @@ export async function assignTemplate(
           endDate: input.endDate,
           workDays: workDays.join(","),
           holidays: holidays.join(","),
-          items: {
-            create: plan.items.map((it, seq) => ({
-              seq,
-              unitId: it.unitId,
-              title: it.title,
-              weight: it.weight,
-              startDate: it.startDate,
-              dueDate: it.dueDate,
-              locked: it.locked,
-            })),
-          },
+          items: { create: rows },
+          dependencies: { create: links },
         },
         select: { id: true },
       });
@@ -213,4 +204,32 @@ export async function assignTemplate(
     }
     return { created, skipped: [...skip] };
   });
+}
+
+/** 단위를 트리 순서의 행으로 펴고(윗단계는 첫 자식 앞에), 작업끼리 순서대로 잇는다. */
+function layoutRun(tree: Tree, items: PlanItem[]) {
+  type Row = { seq: number; unitId: string; parentUnitId: string | null; kind: string; title: string; weight: number; startDate: string; dueDate: string; baselineStart: string; baselineDue: string; locked: boolean };
+  const rows: Row[] = [];
+  const phaseRows = new Map<string, Row>();
+  const phases = new Map(tree.phases.map((p) => [p.id, p]));
+  const ensure = (id: string, start: string): Row => {
+    const made = phaseRows.get(id);
+    if (made) return made;
+    const p = phases.get(id)!;
+    if (p.parentId) ensure(p.parentId, start);
+    const row: Row = { seq: rows.length, unitId: p.id, parentUnitId: p.parentId, kind: "phase", title: p.title, weight: 1, startDate: start, dueDate: start, baselineStart: start, baselineDue: start, locked: false };
+    rows.push(row);
+    phaseRows.set(id, row);
+    return row;
+  };
+  items.forEach((it, i) => {
+    const parentId = tree.units[i]!.parentId;
+    if (parentId) ensure(parentId, it.startDate);
+    rows.push({ seq: rows.length, unitId: it.unitId, parentUnitId: parentId, kind: "task", title: it.title, weight: it.weight, startDate: it.startDate, dueDate: it.dueDate, baselineStart: it.startDate, baselineDue: it.dueDate, locked: it.locked });
+    for (let p = parentId ? phaseRows.get(parentId) : undefined; p; p = p.parentUnitId ? phaseRows.get(p.parentUnitId) : undefined) {
+      if (it.dueDate > p.dueDate) p.dueDate = p.baselineDue = it.dueDate;
+    }
+  });
+  const links = items.slice(1).map((it, i) => ({ fromUnitId: items[i]!.unitId, toUnitId: it.unitId, lag: it.startDate <= items[i]!.dueDate ? -1 : 0 }));
+  return { rows, links };
 }

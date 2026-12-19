@@ -33,7 +33,7 @@ export default async function TemplatePage({ params }: { params: Promise<{ id: s
         <p className="muted">{t("editTemplateHelp")}</p>
         <TemplateForm labels={templateFormLabels(locale)} initial={{ id: tpl.id, name: tpl.name, outlineText: tpl.outlineText, split }} />
       </details>
-      <DeleteButton action={deleteTemplateAction} id={tpl.id} confirm={t("confirmDeleteTemplate", { n: tpl._count.runs })} label={t("delete")} to="/" errorText={t("errInvalid")} />
+      <DeleteButton action={deleteTemplateAction} id={tpl.id} confirm={t("confirmDeleteTemplate", { n: tpl._count.runs })} label={t("delete")} to="/manage" errorText={t("errInvalid")} />
     </>
   );
 }

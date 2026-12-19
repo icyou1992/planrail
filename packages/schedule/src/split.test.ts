@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { splitOutline, PlanError, type PlanNode } from "./index.ts";
+import { splitOutline, splitTree, PlanError, type PlanNode } from "./index.ts";
 
 const outline: PlanNode[] = [
   { title: "A", children: [{ title: "A1" }, { title: "A2" }, { title: "A3", weight: 2 }] },
@@ -45,4 +45,13 @@ test("empty outline and bad weights are rejected", () => {
   assert.throws(() => splitOutline([], { mode: "level", level: 1 }), (e) => e instanceof PlanError && e.code === "empty_outline");
   assert.throws(() => splitOutline([{ title: "x", weight: 0 }], { mode: "level", level: 1 }), (e) => e instanceof PlanError && e.code === "invalid_option");
   assert.throws(() => splitOutline(outline, { mode: "equal", count: 0 }), (e) => e instanceof PlanError && e.code === "invalid_option");
+});
+
+test("splitTree keeps the levels above the work packages", () => {
+  const nodes = [{ title: "A", children: [{ title: "A1", children: [{ title: "a" }, { title: "b" }] }, { title: "A2" }] }, { title: "B" }];
+  const t = splitTree(nodes, { mode: "level", level: 3 });
+  assert.deepEqual(t.phases, [{ id: "p1", title: "A", parentId: null }, { id: "p2", title: "A1", parentId: "p1" }]);
+  assert.deepEqual(t.units.map((u) => [u.title, u.parentId]), [["a", "p2"], ["b", "p2"], ["A2", "p1"], ["B", null]]);
+  assert.equal(splitTree(nodes, { mode: "level", level: 1 }).phases.length, 0);
+  assert.ok(splitTree(nodes, { mode: "equal", count: 2 }).units.every((u) => u.parentId === null));
 });

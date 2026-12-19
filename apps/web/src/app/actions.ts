@@ -7,13 +7,14 @@ import { redirect } from "next/navigation";
 import type { SplitSpec } from "@planrail/schedule";
 import { db } from "../server/db";
 import { AppError } from "../server/errors";
-import { addItem, deleteItem, deleteRun, moveItem, resizeItem, restoreDates, setNote, toggleItem, updateItem, updateRun, type DateSnapshot } from "../server/runs";
+import { addItem, deleteItem, deleteRun, linkItems, moveItem, rebaseline, resizeItem, restoreDates, setNote, unlinkItems, updateItem, updateRun, type DateSnapshot, type MoveResult } from "../server/runs";
 import { createShareLink, revokeShareLink } from "../server/share";
 import { assignTemplate, createTargets, createTemplate, deleteTarget, deleteTemplate, previewTemplate, renameTarget, updateTemplate } from "../server/templates";
 import { requestOrigin } from "../server/web";
 import type { MessageKey } from "../lib/messages";
+import type { Kind } from "../lib/tree";
 
-export type FormState = { error?: MessageKey; url?: string; saved?: boolean; duplicates?: string };
+export type FormState = { error?: MessageKey; url?: string; saved?: boolean; duplicates?: string; warnings?: MessageKey[] };
 export type Result = { ok: true } | { ok: false; error: MessageKey };
 
 const ERROR_KEYS: Record<AppError["code"], MessageKey> = {
@@ -23,9 +24,11 @@ const ERROR_KEYS: Record<AppError["code"], MessageKey> = {
   empty_outline: "errEmptyOutline",
 };
 
+const DETAIL_KEYS: Record<string, MessageKey> = { cycle: "errCycle", item_locked: "errLocked", item_done: "errDone", depth: "errDepth" };
+
 /** 알려진 사용자 오류만 문구로 바꾼다. 그 밖의 오류(버그)는 숨기지 않고 그대로 던진다. */
 function known(e: unknown): { error: MessageKey } {
-  if (e instanceof AppError) return { error: ERROR_KEYS[e.code] };
+  if (e instanceof AppError) return { error: DETAIL_KEYS[e.message] ?? ERROR_KEYS[e.code] };
   throw e;
 }
 
@@ -100,9 +103,19 @@ export async function deleteTargetAction(id: string): Promise<Result> {
 export async function assignAction(_prev: FormState, data: FormData): Promise<FormState> {
   let skipped = 0;
   try {
+    const targetIds = data.getAll("targetIds").map(String);
+    const names = text(data, "newNames").split("\n").filter((n) => n.trim());
+    if (names.length > 0) {
+      // 같은 이름이 이미 있으면 그 프로젝트를 쓴다(적용이 한 번 실패한 뒤 다시 눌러도 같게 동작).
+      const made = await createTargets(db, names);
+      targetIds.push(...made.created.map((c) => c.id));
+      const dup = new Set(made.duplicates.map((d) => d.toLowerCase()));
+      if (dup.size > 0) targetIds.push(...(await db.target.findMany()).filter((x) => dup.has(x.name.toLowerCase())).map((x) => x.id));
+      refresh();
+    }
     const res = await assignTemplate(db, {
       templateId: text(data, "templateId"),
-      targetIds: data.getAll("targetIds").map(String),
+      targetIds,
       startDate: text(data, "startDate"),
       endDate: text(data, "endDate"),
       holidays: list(text(data, "holidays")),
@@ -114,35 +127,54 @@ export async function assignAction(_prev: FormState, data: FormData): Promise<Fo
     return known(e);
   }
   refresh();
-  redirect(skipped > 0 ? `/timeline?skipped=${skipped}` : "/timeline");
+  redirect(`/?applied=${Date.now()}${skipped > 0 ? `&skipped=${skipped}` : ""}`);
 }
 
 export async function updateRunAction(_prev: FormState, data: FormData): Promise<FormState> {
-  const res = await run(() =>
-    updateRun(db, { runId: text(data, "runId"), startDate: text(data, "startDate"), endDate: text(data, "endDate"), holidays: list(text(data, "holidays")), workDays: days(data) }),
-  );
-  return res.ok ? { saved: true } : { error: res.error };
+  try {
+    const res = await updateRun(db, { runId: text(data, "runId"), startDate: text(data, "startDate"), endDate: text(data, "endDate"), holidays: list(text(data, "holidays")), workDays: days(data) });
+    refresh();
+    const warnings: MessageKey[] = [...(res.overflow.length ? ["overflowNote" as const] : []), ...(res.conflicts.length ? ["redistributeConflict" as const] : [])];
+    return { saved: true, warnings };
+  } catch (e) {
+    return known(e);
+  }
 }
 
 export async function deleteRunAction(runId: string): Promise<Result> {
   return run(() => deleteRun(db, String(runId)));
 }
 
-export async function toggleAction(input: { runId: string; unitId: string; done: boolean }): Promise<Result> {
-  return run(() => toggleItem(db, { runId: String(input.runId), unitId: String(input.unitId), done: Boolean(input.done) }));
+export type ItemInput = { runId: string; unitId: string; title: string; startDate: string; dueDate: string; locked: boolean; progress: number };
+export type MoveState = ({ ok: true } & MoveResult) | { ok: false; error: MessageKey };
+
+async function moving(fn: () => Promise<MoveResult>): Promise<MoveState> {
+  try {
+    const r = await fn();
+    refresh();
+    return { ok: true, ...r };
+  } catch (e) {
+    return { ok: false, ...known(e) };
+  }
 }
 
-export type ItemInput = { runId: string; unitId: string; title: string; startDate: string; dueDate: string; locked: boolean };
-
-export async function updateItemAction(i: ItemInput): Promise<Result> {
-  return run(() =>
-    updateItem(db, { runId: String(i.runId), unitId: String(i.unitId), title: String(i.title), startDate: String(i.startDate), dueDate: String(i.dueDate), locked: Boolean(i.locked) }),
+export async function updateItemAction(i: ItemInput): Promise<MoveState> {
+  return moving(() =>
+    updateItem(db, { runId: String(i.runId), unitId: String(i.unitId), title: String(i.title), startDate: String(i.startDate), dueDate: String(i.dueDate), locked: Boolean(i.locked), progress: Number(i.progress) }),
   );
 }
 
-export async function addItemAction(i: { runId: string; afterUnitId?: string; title: string; startDate: string; dueDate: string }): Promise<Result> {
+export async function addItemAction(i: { runId: string; kind: Kind; parentId?: string; afterUnitId?: string; title: string; startDate: string; dueDate: string }): Promise<Result> {
   return run(() =>
-    addItem(db, { runId: String(i.runId), afterUnitId: i.afterUnitId ? String(i.afterUnitId) : undefined, title: String(i.title), startDate: String(i.startDate), dueDate: String(i.dueDate) }),
+    addItem(db, {
+      runId: String(i.runId),
+      kind: i.kind,
+      parentId: i.parentId ? String(i.parentId) : undefined,
+      afterUnitId: i.afterUnitId ? String(i.afterUnitId) : undefined,
+      title: String(i.title),
+      startDate: String(i.startDate),
+      dueDate: String(i.dueDate),
+    }),
   );
 }
 
@@ -150,23 +182,25 @@ export async function deleteItemAction(i: { runId: string; unitId: string }): Pr
   return run(() => deleteItem(db, { runId: String(i.runId), unitId: String(i.unitId) }));
 }
 
-export type MoveState =
-  | { ok: true; moved: boolean; overflow: string[]; conflicts: { lockedId: string; itemId: string }[]; previous: DateSnapshot }
-  | { ok: false; error: MessageKey };
+/** 막대 끌기. unitId 가 없으면 프로젝트 전체. */
+export async function moveAction(input: { runId: string; unitId?: string; kind: "move" | "resize"; date: string }): Promise<MoveState> {
+  const runId = String(input.runId);
+  const unitId = input.unitId ? String(input.unitId) : undefined;
+  return moving(() =>
+    input.kind === "resize" && unitId ? resizeItem(db, { runId, unitId, newDueDate: String(input.date) }) : moveItem(db, { runId, unitId, newStartDate: String(input.date) }),
+  );
+}
 
-/** 끌기 결과. kind "move" 는 막대 옮기기, "resize" 는 마감 끝 끌기. */
-export async function moveAction(input: { runId: string; unitId: string; kind: "move" | "resize"; date: string; following: boolean }): Promise<MoveState> {
-  try {
-    const base = { runId: String(input.runId), unitId: String(input.unitId) };
-    const r =
-      input.kind === "resize"
-        ? await resizeItem(db, { ...base, newDueDate: String(input.date), shiftFollowing: Boolean(input.following) })
-        : await moveItem(db, { ...base, newStartDate: String(input.date), mode: input.following ? "following" : "single" });
-    refresh();
-    return { ok: true, moved: r.moved, overflow: r.overflow, conflicts: r.conflicts, previous: r.previous };
-  } catch (e) {
-    return { ok: false, ...known(e) };
-  }
+export async function linkAction(i: { runId: string; from: string; to: string; lag?: number }): Promise<MoveState> {
+  return moving(() => linkItems(db, { runId: String(i.runId), from: String(i.from), to: String(i.to), lag: i.lag === undefined ? undefined : Number(i.lag) }));
+}
+
+export async function unlinkAction(i: { runId: string; from: string; to: string }): Promise<Result> {
+  return run(() => unlinkItems(db, { runId: String(i.runId), from: String(i.from), to: String(i.to) }));
+}
+
+export async function rebaselineAction(runId: string): Promise<Result> {
+  return run(() => rebaseline(db, String(runId)));
 }
 
 export async function undoAction(input: { runId: string; items: DateSnapshot }): Promise<Result> {
@@ -182,7 +216,7 @@ export async function noteAction(_prev: FormState, data: FormData): Promise<Form
 
 export async function createLinkAction(_prev: FormState, data: FormData): Promise<FormState> {
   try {
-    const link = await createShareLink(db, { runId: text(data, "runId"), label: text(data, "label"), expiresInDays: Number(text(data, "days") || "90") });
+    const link = await createShareLink(db, { runId: text(data, "runId"), label: text(data, "label"), expiresInDays: Number(text(data, "days") || "90"), showBaseline: data.get("showBaseline") === "on" });
     refresh();
     return { url: `${await requestOrigin()}/s/${link.token}` };
   } catch (e) {
@@ -191,6 +225,11 @@ export async function createLinkAction(_prev: FormState, data: FormData): Promis
 }
 
 export async function revokeLinkAction(data: FormData): Promise<void> {
-  await revokeShareLink(db, text(data, "linkId"));
+  try {
+    await revokeShareLink(db, text(data, "linkId"));
+  } catch (e) {
+    // 다른 창에서 일정이 지워져 링크가 이미 없으면, 목록을 새로 읽는 것으로 충분하다.
+    if (!(e instanceof AppError && e.code === "not_found")) throw e;
+  }
   refresh();
 }

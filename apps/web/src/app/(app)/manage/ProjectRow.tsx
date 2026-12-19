@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { deleteTargetAction, renameTargetAction } from "../actions";
-import { DeleteButton } from "../ui";
+import { deleteTargetAction, renameTargetAction } from "../../actions";
+import { DeleteButton } from "../../ui";
 
 type Labels = Record<"rename" | "remove" | "save" | "close" | "confirm" | "errConflict" | "errInvalid", string>;
 

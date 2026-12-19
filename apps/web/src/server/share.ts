@@ -1,7 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Db } from "./db";
 import { AppError } from "./errors";
-import { percentDone } from "./runs";
+import { buildTree, percentOf } from "../lib/tree";
+import { parseWorkDays } from "./templates";
+import { toItemDto } from "./runs";
 
 const TOKEN_BYTES = 32;
 export const DEFAULT_EXPIRY_DAYS = 90;
@@ -14,7 +16,7 @@ export type CreatedLink = { id: string; token: string; expiresAt: Date };
 /** 토큰은 이 반환값으로만 한 번 볼 수 있다. DB에는 해시만 남으므로 잃어버리면 새로 만들어야 한다. */
 export async function createShareLink(
   db: Db,
-  input: { runId: string; label?: string; expiresInDays?: number },
+  input: { runId: string; label?: string; expiresInDays?: number; showBaseline?: boolean },
   now: Date = new Date(),
 ): Promise<CreatedLink> {
   const days = input.expiresInDays ?? DEFAULT_EXPIRY_DAYS;
@@ -25,7 +27,7 @@ export async function createShareLink(
 
   const token = randomBytes(TOKEN_BYTES).toString("base64url");
   const expiresAt = new Date(now.getTime() + days * 86_400_000);
-  const row = await db.shareLink.create({ data: { runId: input.runId, tokenHash: hashToken(token), label, expiresAt } });
+  const row = await db.shareLink.create({ data: { runId: input.runId, tokenHash: hashToken(token), label, expiresAt, showGantt: true, showBaseline: input.showBaseline === true } });
   return { id: row.id, token, expiresAt };
 }
 
@@ -47,7 +49,12 @@ export type PublicView = {
   totalCount: number;
   nextDue: { title: string; dueDate: string } | null;
   completed: string[];
+  /** 간트를 허용한 링크에서만. 옛 링크에는 없다. */
+  gantt: PublicGantt | null;
 };
+
+export type PublicRow = { id: string; kind: "task" | "phase" | "milestone"; depth: number; title: string; startDate: string; dueDate: string; progress: number; baselineStart: string; baselineDue: string };
+export type PublicGantt = { endDate: string; holidays: string[]; showBaseline: boolean; rows: PublicRow[]; links: { from: string; to: string }[] };
 
 const TOKEN_SHAPE = /^[A-Za-z0-9_-]{20,100}$/;
 
@@ -59,21 +66,37 @@ export async function publicView(db: Db, token: string, now: Date = new Date()):
   if (!link || link.revokedAt || (link.expiresAt && link.expiresAt.getTime() <= now.getTime())) return null;
   const run = await db.run.findUnique({
     where: { id: link.runId },
-    include: { target: { select: { name: true } }, items: { orderBy: { seq: "asc" }, select: { title: true, dueDate: true, done: true, weight: true } } },
+    include: { target: { select: { name: true } }, items: { orderBy: { seq: "asc" } }, dependencies: true },
   });
   if (!run) return null;
+  parseWorkDays(run.workDays);
 
   await db.shareLink.update({ where: { id: link.id }, data: { viewCount: { increment: 1 }, lastViewedAt: now } });
 
-  const items = run.items;
-  const open = items.filter((i) => !i.done);
+  const tree = buildTree(run.items.map(toItemDto));
+  const work = tree.filter((i) => i.kind === "task");
+  const open = work.filter((i) => !i.done);
   const next = open.length === 0 ? null : open.reduce((best, i) => (i.dueDate < best.dueDate ? i : best));
+  // 여기 적은 필드만 나간다. 고정 여부·작업량·메모·템플릿 이름은 넣지 않는다.
+  const gantt: PublicGantt | null = link.showGantt
+    ? {
+        endDate: run.endDate,
+        holidays: run.holidays === "" ? [] : run.holidays.split(","),
+        showBaseline: link.showBaseline,
+        rows: tree.map((i) => ({
+          id: i.unitId, kind: i.kind, depth: i.depth, title: i.title, startDate: i.startDate, dueDate: i.dueDate, progress: i.progress,
+          baselineStart: link.showBaseline ? i.baselineStart : "", baselineDue: link.showBaseline ? i.baselineDue : "",
+        })),
+        links: run.dependencies.map((d) => ({ from: d.fromUnitId, to: d.toUnitId })),
+      }
+    : null;
   return {
     targetName: run.target.name,
-    percent: percentDone(items),
-    doneCount: items.length - open.length,
-    totalCount: items.length,
+    percent: percentOf(run.items),
+    doneCount: work.length - open.length,
+    totalCount: work.length,
     nextDue: next ? { title: next.title, dueDate: next.dueDate } : null,
-    completed: items.filter((i) => i.done).map((i) => i.title),
+    completed: work.filter((i) => i.done).map((i) => i.title),
+    gantt,
   };
 }

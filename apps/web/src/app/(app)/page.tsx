@@ -1,49 +1,28 @@
-import Link from "next/link";
 import { db } from "../../server/db";
-import { listTargets, listTemplates } from "../../server/templates";
+import { timeline } from "../../server/runs";
+import { listTargets, listTemplates, parseWorkDays } from "../../server/templates";
 import { getT } from "../../server/web";
-import { addTargetsAction } from "../actions";
-import { ProjectRow } from "./ProjectRow";
-import { TargetsForm } from "./TargetsForm";
+import { messages } from "../../lib/messages";
+import { Board } from "../gantt/Board";
 
-export default async function Home() {
-  const { t } = await getT();
-  const [templates, targets] = await Promise.all([listTemplates(db), listTargets(db)]);
+export default async function GanttPage({ searchParams }: { searchParams: Promise<{ skipped?: string; run?: string; applied?: string }> }) {
+  const { skipped, run, applied } = await searchParams;
+  const { t, locale } = await getT();
+  const [runs, templates, targets, workDays] = await Promise.all([timeline(db), listTemplates(db), listTargets(db), db.template.findMany({ select: { id: true, workDays: true } })]);
+  const skippedCount = Number(skipped);
   return (
     <>
-      <h1>{t("homeTitle")}</h1>
-      <div className="grid2">
-        <section className="card">
-          <h2>{t("templates")}</h2>
-          {templates.length === 0 ? <p className="muted">{t("noTemplates")}</p> : (
-            <ul className="list">
-              {templates.map((tpl) => (
-                <li key={tpl.id}>
-                  <Link href={`/templates/${tpl.id}`}>{tpl.name}</Link> <span className="muted">· {t("runsCount", { n: tpl.runCount })}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <p><Link className="button" href="/templates/new">{t("newTemplate")}</Link></p>
-        </section>
-        <section className="card">
-          <h2>{t("targets")}</h2>
-          {targets.length === 0 ? <p className="muted">{t("noTargets")}</p> : (
-            <ul className="list">
-              {targets.map((x) => (
-                <ProjectRow
-                  key={x.id}
-                  id={x.id}
-                  name={x.name}
-                  runs={x.runs.map((r) => ({ id: r.id, name: r.template.name }))}
-                  labels={{ rename: t("rename"), remove: t("delete"), save: t("saveChanges"), close: t("close"), confirm: t("confirmDeleteProject", { name: x.name }), errConflict: t("errConflict"), errInvalid: t("errInvalid") }}
-                />
-              ))}
-            </ul>
-          )}
-          <TargetsForm action={addTargetsAction} labels={{ title: t("addTargets"), help: t("addTargetsHelp"), add: t("add"), error: t("errInvalid"), duplicates: t("duplicates", { names: "{names}" }) }} />
-        </section>
-      </div>
+      <h1>{t("timelineTitle")}</h1>
+      {Number.isInteger(skippedCount) && skippedCount > 0 && <p className="notice">{t("skippedAlready", { n: skippedCount })}</p>}
+      <Board
+        runs={runs}
+        templates={templates.map((x) => ({ id: x.id, name: x.name, workDays: parseWorkDays(workDays.find((w) => w.id === x.id)?.workDays ?? "1,2,3,4,5") }))}
+        projects={targets.map((x) => ({ id: x.id, name: x.name }))}
+        labels={messages[locale]}
+        locale={locale}
+        focus={run}
+        applied={applied}
+      />
     </>
   );
 }

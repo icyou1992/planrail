@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { AppError } from "./errors";
-import { moveItem, percentDone, setNote, timeline, toggleItem, getRun } from "./runs";
+import { percentOf } from "../lib/tree";
+import { moveItem, setNote, timeline, toggleItem, getRun } from "./runs";
 import { assignTemplate, cleanSplit, createTargets, createTemplate, previewTemplate } from "./templates";
 import { tempDb } from "./testdb";
 
@@ -44,7 +45,7 @@ test("one template assigned to five targets gives five independent runs with the
   assert.equal(rows.length, 5);
   assert.deepEqual(rows.map((r) => r.targetName), ["Acme", "Globex", "Hooli", "Initech", "Umbrella"]);
   const first = rows[0]!;
-  assert.deepEqual(first.items.map((i) => [i.unitId, i.startDate, i.dueDate]), [
+  assert.deepEqual(first.items.filter((i) => i.kind === "task").map((i) => [i.unitId, i.startDate, i.dueDate]), [
     ["u1", "2026-12-21", "2026-12-25"],
     ["u2", "2026-12-28", "2027-01-01"],
     ["u3", "2027-01-04", "2027-01-08"],
@@ -67,10 +68,10 @@ test("dragging a bar moves that item and everything after it, on this target onl
   const [acme, globex] = (await timeline(db)).filter((r) => r.targetName === "Acme" || r.targetName === "Globex");
   assert.ok(acme && globex);
   const res = await moveItem(db, { runId: acme.runId, unitId: "u2", newStartDate: "2026-12-30" });
-  assert.deepEqual({ ...res, previous: res.previous.length }, { moved: true, workdays: 2, conflicts: [], overflow: ["u4"], previous: 3 });
+  assert.deepEqual({ ...res, previous: res.previous.length }, { moved: true, conflicts: [], overflow: ["u4"], previous: 3 });
 
   const after = (await timeline(db)).find((r) => r.runId === acme.runId)!;
-  assert.deepEqual(after.items.map((i) => [i.unitId, i.startDate, i.dueDate]), [
+  assert.deepEqual(after.items.filter((i) => i.kind === "task").map((i) => [i.unitId, i.startDate, i.dueDate]), [
     ["u1", "2026-12-21", "2026-12-25"],
     ["u2", "2026-12-30", "2027-01-05"],
     ["u3", "2027-01-06", "2027-01-12"],
@@ -83,7 +84,7 @@ test("dragging a bar moves that item and everything after it, on this target onl
 
 test("dropping on the same working day is a no-op; done and locked items refuse to move", async () => {
   const run = (await timeline(db)).find((r) => r.targetName === "Globex")!;
-  const none = { moved: false, workdays: 0, conflicts: [], overflow: [], previous: [] };
+  const none = { moved: false, conflicts: [], overflow: [], previous: [] };
   assert.deepEqual(await moveItem(db, { runId: run.runId, unitId: "u2", newStartDate: "2026-12-28" }), none);
   await toggleItem(db, { runId: run.runId, unitId: "u1", done: true });
   await assert.rejects(moveItem(db, { runId: run.runId, unitId: "u1", newStartDate: "2026-12-23" }), code("conflict"));
@@ -98,14 +99,14 @@ test("moving an item ahead of a locked later one is reported as a conflict, not 
   const run = (await timeline(db)).find((r) => r.targetName === "Globex")!; // u3 is locked above
   const res = await moveItem(db, { runId: run.runId, unitId: "u2", newStartDate: "2027-01-06" });
   assert.equal(res.moved, true);
-  assert.deepEqual(res.conflicts, [{ lockedId: "u3", itemId: "u2" }]);
+  assert.deepEqual(res.conflicts, [{ from: "u2", to: "u3" }]);
   const after = (await getRun(db, run.runId)).items.find((i) => i.unitId === "u3")!;
   assert.equal(after.dueDate, "2027-01-08", "the locked item stays where it was");
 });
 
 test("progress is weighted by work amount and follows the checkboxes", async () => {
-  assert.equal(percentDone([]), 0);
-  assert.equal(percentDone([{ weight: 3, done: true }, { weight: 1, done: false }]), 75);
+  assert.equal(percentOf([]), 0);
+  assert.equal(percentOf([{ kind: "task", weight: 3, progress: 100 }, { kind: "task", weight: 1, progress: 0 }, { kind: "milestone", weight: 1, progress: 100 }]), 75);
   const run = (await timeline(db)).find((r) => r.targetName === "Hooli")!;
   assert.equal(run.percent, 0);
   await toggleItem(db, { runId: run.runId, unitId: "u1", done: true });

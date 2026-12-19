@@ -13,6 +13,9 @@ const nextConfig = {
   transpilePackages: ["@planrail/outline", "@planrail/schedule"],
   poweredByHeader: false,
   reactStrictMode: true,
+  async redirects() {
+    return [{ source: "/timeline", destination: "/", permanent: false }];
+  },
   async headers() {
     return [
       // 공유 링크 경로: 캐시·색인·리퍼러 전부 막는다(404 응답 포함).
