@@ -3,8 +3,8 @@
 import { useActionState } from "react";
 import { createLinkAction, revokeLinkAction, type FormState } from "../../../actions";
 
-type Link = { id: string; label: string; views: number; createdAt: string; expiresAt: string; status: string };
-type Labels = Record<"label" | "expiry" | "create" | "shownOnce" | "none" | "revoke" | "active" | "revoked" | "expired" | "views" | "error", string>;
+type Link = { id: string; label: string; views: number; lastViewed: string; createdAt: string; expiresAt: string; status: string };
+type Labels = Record<"label" | "expiry" | "create" | "shownOnce" | "none" | "revoke" | "active" | "revoked" | "expired" | "views" | "lastViewed" | "error", string>;
 
 export function LinkManager({ runId, links, labels }: { runId: string; links: Link[]; labels: Labels }) {
   const [state, formAction, pending] = useActionState(createLinkAction, {} as FormState);
@@ -29,7 +29,7 @@ export function LinkManager({ runId, links, labels }: { runId: string; links: Li
             <li key={l.id} data-testid="link-row" data-status={l.status}>
               <strong>{l.label || "—"}</strong>{" "}
               <span className={`badge ${l.status}`}>{l.status === "active" ? labels.active : l.status === "revoked" ? labels.revoked : labels.expired}</span>{" "}
-              <span className="muted">{l.createdAt}{l.expiresAt ? ` → ${l.expiresAt}` : ""} · {labels.views.replace("{n}", String(l.views))}</span>
+              <span className="muted">{l.createdAt}{l.expiresAt ? ` → ${l.expiresAt}` : ""} · {labels.views.replace("{n}", String(l.views))}{l.lastViewed ? ` · ${labels.lastViewed.replace("{date}", l.lastViewed)}` : ""}</span>
               {l.status === "active" && (
                 <form action={revokeLinkAction} style={{ display: "inline" }}>
                   <input type="hidden" name="linkId" value={l.id} />

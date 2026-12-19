@@ -91,24 +91,67 @@ export async function listTemplates(db: Db) {
   return rows.map((t) => ({ id: t.id, name: t.name, runCount: t._count.runs, createdAt: t.createdAt }));
 }
 
-export async function createTargets(db: Db, names: string[]): Promise<{ id: string; name: string }[]> {
+export async function updateTemplate(db: Db, input: { id: string; name: string; outlineText: string; split: SplitSpec }): Promise<void> {
+  const name = cleanName(input.name);
+  const preview = previewTemplate(input.outlineText, input.split);
+  // 이미 적용한 일정은 바꾸지 않는다(복사본이다). 새로 적용할 때부터 반영된다.
+  const res = await db.template.updateMany({
+    where: { id: input.id },
+    data: { name, outlineText: input.outlineText, nodesJson: JSON.stringify(preview.nodes), splitJson: JSON.stringify(cleanSplit(input.split)) },
+  });
+  if (res.count !== 1) throw new AppError("not_found", "template");
+}
+
+/** 템플릿과, 그 템플릿으로 만든 일정·공유 링크를 함께 지운다. 화면은 지우기 전에 개수를 알려 준다. */
+export async function deleteTemplate(db: Db, id: string): Promise<void> {
+  await db.$transaction(async (tx) => {
+    await tx.run.deleteMany({ where: { templateId: id } });
+    const res = await tx.template.deleteMany({ where: { id } });
+    if (res.count !== 1) throw new AppError("not_found", "template");
+  });
+}
+
+/** 같은 이름(대소문자 무시)의 프로젝트는 만들지 않고 duplicates 로 알린다. */
+export async function createTargets(db: Db, names: string[]): Promise<{ created: { id: string; name: string }[]; duplicates: string[] }> {
   if (names.length > 200) throw new AppError("invalid_input", "too_many");
-  const seen = new Set<string>();
-  const clean: string[] = [];
-  for (const raw of names) {
-    if (raw.trim() === "") continue;
-    const name = cleanName(raw);
-    const key = name.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    clean.push(name);
-  }
+  const clean = names.filter((n) => n.trim() !== "").map(cleanName);
   if (clean.length === 0) throw new AppError("invalid_input", "no_names");
-  return db.$transaction(clean.map((name) => db.target.create({ data: { name }, select: { id: true, name: true } })));
+  return db.$transaction(async (tx) => {
+    const seen = new Set((await tx.target.findMany({ select: { name: true } })).map((t) => t.name.toLowerCase()));
+    const created: { id: string; name: string }[] = [];
+    const duplicates: string[] = [];
+    for (const name of clean) {
+      if (seen.has(name.toLowerCase())) {
+        duplicates.push(name);
+        continue;
+      }
+      seen.add(name.toLowerCase());
+      created.push(await tx.target.create({ data: { name }, select: { id: true, name: true } }));
+    }
+    return { created, duplicates };
+  });
+}
+
+export async function renameTarget(db: Db, input: { id: string; name: string }): Promise<void> {
+  const name = cleanName(input.name);
+  await db.$transaction(async (tx) => {
+    const others = await tx.target.findMany({ where: { id: { not: input.id } }, select: { name: true } });
+    if (others.some((o) => o.name.toLowerCase() === name.toLowerCase())) throw new AppError("conflict", "duplicate_name");
+    const res = await tx.target.updateMany({ where: { id: input.id }, data: { name } });
+    if (res.count !== 1) throw new AppError("not_found", "target");
+  });
+}
+
+export async function deleteTarget(db: Db, id: string): Promise<void> {
+  const res = await db.target.deleteMany({ where: { id } });
+  if (res.count !== 1) throw new AppError("not_found", "target");
 }
 
 export async function listTargets(db: Db) {
-  return db.target.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, _count: { select: { runs: true } } } });
+  return db.target.findMany({
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, runs: { orderBy: { createdAt: "asc" }, select: { id: true, template: { select: { name: true } } } } },
+  });
 }
 
 export type AssignResult = { created: string[]; skipped: string[] };
@@ -116,7 +159,7 @@ export type AssignResult = { created: string[]; skipped: string[] };
 /** 템플릿을 대상 여러 곳에 배정한다. 이미 배정된 대상은 건너뛰고 알린다. 한 곳이라도 틀리면 아무것도 만들지 않는다. */
 export async function assignTemplate(
   db: Db,
-  input: { templateId: string; targetIds: string[]; startDate: string; endDate: string; holidays?: string[] },
+  input: { templateId: string; targetIds: string[]; startDate: string; endDate: string; holidays?: string[]; workDays?: number[]; again?: boolean },
 ): Promise<AssignResult> {
   const targetIds = [...new Set(input.targetIds)];
   if (targetIds.length === 0 || targetIds.length > 200) throw new AppError("invalid_input", "targets");
@@ -131,7 +174,7 @@ export async function assignTemplate(
   if (!tpl) throw new AppError("not_found", "template");
   const nodes = JSON.parse(tpl.nodesJson) as OutlineNode[];
   const split = JSON.parse(tpl.splitJson) as SplitSpec;
-  const workDays = parseWorkDays(tpl.workDays);
+  const workDays = parseWorkDays((input.workDays ?? parseWorkDays(tpl.workDays)).join(","));
   const units = translate(() => splitOutline(nodes, split));
   const plan = translate(() => planUnits(units, { start: input.startDate, end: input.endDate, calendar: { workDays, holidays } }));
 
@@ -139,7 +182,8 @@ export async function assignTemplate(
     const found = await tx.target.findMany({ where: { id: { in: targetIds } }, select: { id: true } });
     if (found.length !== targetIds.length) throw new AppError("not_found", "target");
     const existing = await tx.run.findMany({ where: { templateId: tpl.id, targetId: { in: targetIds } }, select: { targetId: true } });
-    const skip = new Set(existing.map((r) => r.targetId));
+    // again=true 면 이미 적용한 프로젝트에도 새 일정을 하나 더 만든다(같은 절차를 다시 하는 경우).
+    const skip = new Set(input.again ? [] : existing.map((r) => r.targetId));
     const created: string[] = [];
     for (const targetId of targetIds) {
       if (skip.has(targetId)) continue;

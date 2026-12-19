@@ -4,7 +4,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 WORK="${E2E_DIR:-$(mktemp -d)/e2e}"
 rm -rf "$WORK"; mkdir -p "$WORK/shots"
-export DATABASE_URL="file:$WORK/e2e.db" PLANRAIL_INSECURE_COOKIES=1 PORT=3100
+export DATABASE_URL="file:$WORK/e2e.db" PORT=3100
 pnpm exec prisma migrate deploy >/dev/null || { echo "migrate failed"; exit 2; }
 ss -ltn | grep -q ':3100 ' && { echo "port 3100 already in use"; exit 2; }
 setsid ./node_modules/.bin/next start -p 3100 -H 127.0.0.1 >"$WORK/server.log" 2>&1 &

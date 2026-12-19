@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { getT } from "../server/session";
+import { getT } from "../server/web";
 import "./globals.css";
 
 export const metadata: Metadata = { title: "Planrail", robots: { index: false, follow: false } };

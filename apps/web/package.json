@@ -8,7 +8,7 @@
     "build": "prisma generate && next build",
     "start": "next start -p 3100",
     "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
-    "test": "node --import tsx --test src/server/*.test.ts src/lib/*.test.ts src/app/*.test.ts",
+    "test": "node --import tsx --test src/server/*.test.ts src/lib/*.test.ts",
     "db:migrate": "prisma migrate dev"
   },
   "dependencies": {

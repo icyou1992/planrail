@@ -1,4 +1,4 @@
-:root { --bg:#f6f7f9; --fg:#1c2330; --muted:#6b7587; --card:#fff; --line:#dde1e8; --accent:#2f5bea; --ok:#2e9b62; --warn:#b36b00; --err:#c0392b; }
+:root { --tl-label:220px; --bg:#f6f7f9; --fg:#1c2330; --muted:#6b7587; --card:#fff; --line:#dde1e8; --accent:#2f5bea; --ok:#2e9b62; --warn:#b36b00; --err:#c0392b; }
 * { box-sizing: border-box; }
 body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui,-apple-system,"Noto Sans KR",sans-serif; }
 h1 { font-size:1.5rem; margin:.2rem 0 .8rem; } h2 { font-size:1.1rem; margin:.2rem 0 .6rem; }
@@ -22,14 +22,23 @@ button.link { background:none; color:var(--accent); padding:0 .3rem; text-decora
 .meter { height:14px; background:#e6e9ef; border-radius:99px; overflow:hidden; } .meter div { height:100%; background:var(--ok); }
 .tl-scroll { overflow:auto; border:1px solid var(--line); border-radius:8px; background:var(--card); }
 .tl-inner { position:relative; } .tl-row { display:flex; border-bottom:1px solid #eef0f4; } .tl-head { position:sticky; top:0; z-index:3; background:var(--card); }
-.tl-label { width:220px; flex:none; padding:.4rem .6rem; position:sticky; left:0; background:var(--card); z-index:2; display:flex; flex-direction:column; border-right:1px solid var(--line); }
+.tl-label { width:var(--tl-label); flex:none; padding:.4rem .6rem; position:sticky; left:0; background:var(--card); z-index:2; display:flex; flex-direction:column; border-right:1px solid var(--line); }
 .tl-track { position:relative; flex:none; min-height:36px; }
-.tl-day { position:absolute; top:0; bottom:0; text-align:center; font-size:.7rem; border-left:1px solid #f0f2f6; display:flex; flex-direction:column; justify-content:center; line-height:1.1; }
-.tl-day.off { background:#f3f4f7; } .tl-day small { color:var(--muted); font-size:.6rem; } .tl-head .tl-track { height:38px; }
+.tl-day { position:absolute; top:0; bottom:0; text-align:center; font-size:.7rem; border-left:1px solid #f0f2f6; display:flex; flex-direction:column; justify-content:flex-end; line-height:1.1; }
+.tl-month { position:absolute; top:2px; left:2px; white-space:nowrap; font-size:.7rem; z-index:1; }
+.tl-day.off { background:#f3f4f7; } .tl-day small { color:var(--muted); font-size:.6rem; } .tl-head .tl-track { height:48px; }
 .tl-today { position:absolute; top:0; bottom:0; width:2px; background:#e05a47; opacity:.6; z-index:1; }
 .tl-end { position:absolute; top:0; bottom:0; width:0; border-left:2px dashed #8a93a5; z-index:1; }
-.tl-bar { position:absolute; height:20px; border-radius:5px; background:var(--accent); color:#fff; font-size:.72rem; line-height:20px; padding:0 .35rem; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; z-index:2; touch-action:none; user-select:none; }
+.tl-bar { position:absolute; height:20px; border-radius:5px; background:var(--accent); color:#fff; font-size:.72rem; line-height:20px; padding:0 .35rem; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; z-index:2; user-select:none; }
 .tl-bar.movable { cursor:grab; } .tl-bar.movable:focus-visible { outline:2px solid #111; outline-offset:1px; } .tl-bar.dragging { cursor:grabbing; opacity:.8; z-index:4; }
 .tl-bar.done { background:var(--ok); } .tl-bar.locked { box-shadow:inset 0 0 0 2px #1c2330; }
 .tl-hatch { position:absolute; top:0; bottom:0; background:repeating-linear-gradient(45deg,rgba(255,255,255,.75) 0 4px,rgba(0,0,0,.35) 4px 8px); }
 .tl-title { position:relative; }
+.tl-grip { position:absolute; top:0; bottom:0; right:0; width:8px; cursor:ew-resize; background:rgba(255,255,255,.35); }
+.tl-holiday { position:absolute; top:0; bottom:0; background:#fdecec; }
+.toolbar { display:flex; gap:.8rem; align-items:center; flex-wrap:wrap; margin-bottom:.4rem; }
+.panel { position:fixed; top:0; right:0; bottom:0; width:min(24rem,100%); overflow:auto; background:var(--card); border-left:1px solid var(--line); box-shadow:-8px 0 24px rgba(0,0,0,.12); padding:1rem; z-index:10; display:flex; flex-direction:column; gap:1rem; }
+button.danger { color:var(--err); }
+.chip { font-size:.8rem; border:1px solid var(--line); border-radius:99px; padding:0 .5rem; margin-right:.3rem; text-decoration:none; }
+details.card summary { cursor:pointer; font-weight:600; }
+@media (max-width:640px) { :root { --tl-label:112px; } .page { padding:.7rem; } .nav { flex-wrap:wrap; gap:.6rem; } }

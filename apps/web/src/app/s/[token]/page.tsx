@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { db } from "../../../server/db";
 import { publicView } from "../../../server/share";
-import { getT } from "../../../server/session";
+import { getT } from "../../../server/web";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false, nocache: true } };

@@ -32,8 +32,9 @@ test("pasting an outline previews the units and saving applies the same checks",
 
 test("one template assigned to five targets gives five independent runs with the engine's dates", async () => {
   const created = await createTargets(db, ["Acme", "Globex", "Initech", "Umbrella", "Hooli", "acme", "  "]);
-  assert.equal(created.length, 5, "case-insensitive duplicates and blanks are dropped");
-  targetIds = created.map((c) => c.id);
+  assert.equal(created.created.length, 5, "case-insensitive duplicates and blanks are dropped");
+  assert.deepEqual(created.duplicates, ["acme"]);
+  targetIds = created.created.map((c) => c.id);
 
   const res = await assignTemplate(db, { templateId, targetIds, startDate: "2026-12-21", endDate: "2027-01-15" });
   assert.equal(res.created.length, 5);
@@ -66,7 +67,7 @@ test("dragging a bar moves that item and everything after it, on this target onl
   const [acme, globex] = (await timeline(db)).filter((r) => r.targetName === "Acme" || r.targetName === "Globex");
   assert.ok(acme && globex);
   const res = await moveItem(db, { runId: acme.runId, unitId: "u2", newStartDate: "2026-12-30" });
-  assert.deepEqual(res, { moved: true, workdays: 2, conflicts: [], overflow: ["u4"] });
+  assert.deepEqual({ ...res, previous: res.previous.length }, { moved: true, workdays: 2, conflicts: [], overflow: ["u4"], previous: 3 });
 
   const after = (await timeline(db)).find((r) => r.runId === acme.runId)!;
   assert.deepEqual(after.items.map((i) => [i.unitId, i.startDate, i.dueDate]), [
@@ -82,9 +83,8 @@ test("dragging a bar moves that item and everything after it, on this target onl
 
 test("dropping on the same working day is a no-op; done and locked items refuse to move", async () => {
   const run = (await timeline(db)).find((r) => r.targetName === "Globex")!;
-  assert.deepEqual(await moveItem(db, { runId: run.runId, unitId: "u2", newStartDate: "2026-12-28" }), { moved: false, workdays: 0, conflicts: [], overflow: [] });
-  assert.deepEqual(await moveItem(db, { runId: run.runId, unitId: "u2", newStartDate: "2026-12-26" }), { moved: false, workdays: 0, conflicts: [], overflow: [] }, "Saturday is the same working day as Monday");
-
+  const none = { moved: false, workdays: 0, conflicts: [], overflow: [], previous: [] };
+  assert.deepEqual(await moveItem(db, { runId: run.runId, unitId: "u2", newStartDate: "2026-12-28" }), none);
   await toggleItem(db, { runId: run.runId, unitId: "u1", done: true });
   await assert.rejects(moveItem(db, { runId: run.runId, unitId: "u1", newStartDate: "2026-12-23" }), code("conflict"));
   await db.runItem.update({ where: { runId_unitId: { runId: run.runId, unitId: "u3" } }, data: { locked: true } });

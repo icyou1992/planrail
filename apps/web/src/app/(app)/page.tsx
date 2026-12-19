@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { db } from "../../server/db";
 import { listTargets, listTemplates } from "../../server/templates";
-import { getT } from "../../server/session";
+import { getT } from "../../server/web";
 import { addTargetsAction } from "../actions";
+import { ProjectRow } from "./ProjectRow";
 import { TargetsForm } from "./TargetsForm";
 
 export default async function Home() {
@@ -29,10 +30,18 @@ export default async function Home() {
           <h2>{t("targets")}</h2>
           {targets.length === 0 ? <p className="muted">{t("noTargets")}</p> : (
             <ul className="list">
-              {targets.map((x) => <li key={x.id}>{x.name} <span className="muted">· {t("runsCount", { n: x._count.runs })}</span></li>)}
+              {targets.map((x) => (
+                <ProjectRow
+                  key={x.id}
+                  id={x.id}
+                  name={x.name}
+                  runs={x.runs.map((r) => ({ id: r.id, name: r.template.name }))}
+                  labels={{ rename: t("rename"), remove: t("delete"), save: t("saveChanges"), close: t("close"), confirm: t("confirmDeleteProject", { name: x.name }), errConflict: t("errConflict"), errInvalid: t("errInvalid") }}
+                />
+              ))}
             </ul>
           )}
-          <TargetsForm action={addTargetsAction} labels={{ title: t("addTargets"), help: t("addTargetsHelp"), add: t("add"), error: t("errInvalid") }} />
+          <TargetsForm action={addTargetsAction} labels={{ title: t("addTargets"), help: t("addTargetsHelp"), add: t("add"), error: t("errInvalid"), duplicates: t("duplicates", { names: "{names}" }) }} />
         </section>
       </div>
     </>

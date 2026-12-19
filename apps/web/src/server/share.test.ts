@@ -22,7 +22,7 @@ const OUTLINE = `1. Kickoff\n1.1 Requirements\n1.2 Configuration ${OUTLINE_SECRE
 async function setup() {
   const tpl = await createTemplate(db, { name: TEMPLATE_NAME, outlineText: OUTLINE, split: { mode: "level", level: 2 } });
   const targets = await createTargets(db, ["Acme Corp", OTHER_TARGET]);
-  await assignTemplate(db, { templateId: tpl.id, targetIds: targets.map((x) => x.id), startDate: "2026-12-21", endDate: "2027-01-15" });
+  await assignTemplate(db, { templateId: tpl.id, targetIds: targets.created.map((x) => x.id), startDate: "2026-12-21", endDate: "2027-01-15" });
   const runs = await timeline(db);
   return { acme: runs.find((r) => r.targetName === "Acme Corp")!, other: runs.find((r) => r.targetName === OTHER_TARGET)! };
 }
@@ -59,7 +59,6 @@ test("the token exists in plaintext nowhere in the database", async () => {
   const everything = JSON.stringify({
     links: await db.shareLink.findMany(),
     runs: await db.run.findMany(),
-    sessions: await db.session.findMany(),
     items: await db.runItem.findMany(),
   });
   assert.ok(!everything.includes(link.token));

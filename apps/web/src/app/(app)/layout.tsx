@@ -1,13 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { getT, requireUser } from "../../server/session";
-import { logoutAction } from "../actions";
+import { getT } from "../../server/web";
+import { setLanguageAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const user = await requireUser();
-  const { t } = await getT();
+  const { t, locale } = await getT();
   return (
     <>
       <header className="nav">
@@ -15,9 +14,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <Link href="/timeline">{t("navTimeline")}</Link>
         <Link href="/">{t("navTemplates")} · {t("navTargets")}</Link>
         <span className="spacer" />
-        <span className="muted">{user.email}</span>
-        <form action={logoutAction}>
-          <button type="submit" className="link">{t("logout")}</button>
+        <form action={setLanguageAction}>
+          <input type="hidden" name="lang" value={locale === "ko" ? "en" : "ko"} />
+          <button type="submit" className="link" data-testid="language">{locale === "ko" ? "English" : "한국어"}</button>
         </form>
       </header>
       <main className="page">{children}</main>

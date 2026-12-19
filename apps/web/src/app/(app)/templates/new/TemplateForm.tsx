@@ -2,66 +2,73 @@
 
 import { useState, useTransition } from "react";
 import type { SplitSpec } from "@planrail/schedule";
-import { createTemplateAction, previewAction, type PreviewState } from "../../../actions";
+import { previewAction, saveTemplateAction, type PreviewState } from "../../../actions";
 
-type Props = { labels: Record<string, string>; unitsLabel: string };
+type Props = { labels: Record<string, string>; initial?: { id: string; name: string; outlineText: string; split: SplitSpec } };
 
-export function TemplateForm({ labels, unitsLabel }: Props) {
-  const [name, setName] = useState("");
-  const [outlineText, setOutlineText] = useState("");
-  const [mode, setMode] = useState<"level" | "equal">("level");
-  const [level, setLevel] = useState<1 | 2 | 3>(1);
-  const [count, setCount] = useState(4);
+/** 새 템플릿과 템플릿 편집이 같은 폼을 쓴다. */
+export function TemplateForm({ labels, initial }: Props) {
+  const start0 = initial?.split;
+  const [name, setName] = useState(initial?.name ?? "");
+  const [outlineText, setOutlineText] = useState(initial?.outlineText ?? "");
+  const [mode, setMode] = useState<"level" | "equal">(start0?.mode === "equal" ? "equal" : "level");
+  const [level, setLevel] = useState<1 | 2 | 3>(start0?.mode === "level" ? start0.level : 1);
+  const [count, setCount] = useState(start0?.mode === "equal" ? start0.count : 4);
   const [preview, setPreview] = useState<PreviewState | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
 
   const split = (): SplitSpec => (mode === "level" ? { mode: "level", level } : { mode: "equal", count });
+  const changed = () => { setPreview(null); setMessage(null); };
 
   const runPreview = () =>
     start(async () => {
-      setError(null);
+      setMessage(null);
       setPreview(await previewAction({ outlineText, split: split() }));
     });
 
   const save = () =>
     start(async () => {
-      setError(null);
-      const res = await createTemplateAction({ name, outlineText, split: split() });
-      if (res?.error) setError(labels[res.error] ?? labels.errInvalid ?? "");
+      setMessage(null);
+      const res = await saveTemplateAction({ id: initial?.id, name, outlineText, split: split() });
+      if (res?.error) setMessage({ error: true, text: labels[res.error] ?? labels.errInvalid ?? "" });
+      else if (res?.saved) setMessage({ error: false, text: labels.saved ?? "" });
     });
+
+  const hidden = preview && preview.ok ? preview.count - preview.titles.length : 0;
 
   return (
     <div className="stack card">
       <label>
         {labels.templateName}
-        <input value={name} onChange={(e) => setName(e.target.value)} name="name" maxLength={120} />
+        <input value={name} onChange={(e) => { setName(e.target.value); setMessage(null); }} name="name" maxLength={120} />
       </label>
       <label>
         {labels.outline}
-        <textarea value={outlineText} onChange={(e) => { setOutlineText(e.target.value); setPreview(null); }} name="outline" rows={12} spellCheck={false} />
+        <textarea value={outlineText} onChange={(e) => { setOutlineText(e.target.value); changed(); }} name="outline" rows={12} spellCheck={false} />
         <small className="muted">{labels.outlineHelp}</small>
       </label>
       <fieldset className="row">
         <legend>{labels.splitMode}</legend>
-        <label className="inline"><input type="radio" name="mode" checked={mode === "level"} onChange={() => { setMode("level"); setPreview(null); }} /> {labels.splitLevel}</label>
-        <select aria-label={labels.splitLevel} value={level} disabled={mode !== "level"} onChange={(e) => { setLevel(Number(e.target.value) as 1 | 2 | 3); setPreview(null); }}>
+        <label className="inline"><input type="radio" name="mode" checked={mode === "level"} onChange={() => { setMode("level"); changed(); }} /> {labels.splitLevel}</label>
+        <select aria-label={labels.splitLevel} value={level} disabled={mode !== "level"} onChange={(e) => { setLevel(Number(e.target.value) as 1 | 2 | 3); changed(); }}>
           <option value={1}>{labels.level1}</option>
           <option value={2}>{labels.level2}</option>
           <option value={3}>{labels.level3}</option>
         </select>
-        <label className="inline"><input type="radio" name="mode" checked={mode === "equal"} onChange={() => { setMode("equal"); setPreview(null); }} /> {labels.splitEqual}</label>
-        <input aria-label={labels.parts} type="number" min={1} max={200} value={count} disabled={mode !== "equal"} onChange={(e) => { setCount(Number(e.target.value)); setPreview(null); }} style={{ width: "5rem" }} />
+        <label className="inline"><input type="radio" name="mode" checked={mode === "equal"} onChange={() => { setMode("equal"); changed(); }} /> {labels.splitEqual}</label>
+        <input aria-label={labels.parts} type="number" min={1} max={200} value={count} disabled={mode !== "equal"} onChange={(e) => { setCount(Number(e.target.value)); changed(); }} style={{ width: "5rem" }} />
       </fieldset>
       <div className="row">
         <button type="button" className="secondary" onClick={runPreview} disabled={pending || outlineText.trim() === ""}>{labels.preview}</button>
         <button type="button" onClick={save} disabled={pending || name.trim() === "" || outlineText.trim() === ""}>{labels.save}</button>
       </div>
-      {error && <p role="alert" className="error">{error}</p>}
+      {message && <p role={message.error ? "alert" : "status"} className={message.error ? "error" : "notice"}>{message.text}</p>}
       {preview && preview.ok && (
         <section aria-label="preview" data-testid="preview">
-          <p><strong>{unitsLabel.replace("0", String(preview.count))}</strong></p>
+          <p><strong>{(labels.unitsPreview ?? "").replace("{n}", String(preview.count))}</strong></p>
           <ol className="list">{preview.titles.map((x, i) => <li key={i}>{x}</li>)}</ol>
+          {hidden > 0 && <p className="muted">{(labels.moreUnits ?? "").replace("{n}", String(hidden))}</p>}
         </section>
       )}
       {preview && !preview.ok && <p role="alert" className="error">{labels[preview.error] ?? labels.errInvalid}</p>}

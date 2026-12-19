@@ -1,4 +1,4 @@
-import { getT } from "../server/session";
+import { getT } from "../server/web";
 
 // 없는 주소, 없는/폐기/만료 링크가 모두 이 같은 화면이다 — 이유를 구분해 알려 주지 않는다.
 export default async function NotFound() {
