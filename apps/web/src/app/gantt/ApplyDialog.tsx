@@ -22,6 +22,7 @@ export function ApplyDialog({ templates, projects, labels, locale, onClose }: { 
   return (
     <div className="panel" role="dialog" aria-label={labels.assign} data-testid="apply-dialog" onKeyDown={(e) => e.key === "Escape" && onClose()}>
       <h2>{labels.assign}</h2>
+      <p className="muted">{labels.applyHelp}</p>
       {!tpl ? (
         <>
           <p>{labels.noTemplates}</p>
@@ -49,7 +50,7 @@ export function ApplyDialog({ templates, projects, labels, locale, onClose }: { 
             <label>{labels.startDate}<input type="date" name="startDate" required value={start} onChange={(e) => setStart(e.target.value)} /></label>
             <label>{labels.endDate}<input type="date" name="endDate" required value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} /></label>
           </div>
-          <label>{labels.holidays}<input name="holidays" value={holidays} placeholder="2026-12-25, 2027-01-01" onChange={(e) => setHolidays(e.target.value)} /></label>
+          <label>{labels.holidays}<input name="holidays" value={holidays} placeholder="2026-12-25, 2027-01-01" onChange={(e) => setHolidays(e.target.value)} /><small className="muted">{labels.holidaysHelp}</small></label>
           <WorkDays key={tpl.id} locale={locale} legend={labels.workDays} selected={tpl.workDays} />
           <label className="inline"><input type="checkbox" name="again" /> {labels.applyAgain}</label>
           {state.error && <p role="alert" className="error">{labels[state.error]}</p>}

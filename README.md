@@ -30,7 +30,7 @@ A red arrow means the work package starts before the one it depends on allows. D
 
 It is not a full project manager: no user accounts, assignees, comments, file uploads, notifications or multi-workspace. If you need those, look at OpenProject or similar tools.
 
-**Status:** early. No built-in login, SQLite, English and Korean UI.
+**Status:** early. No built-in login, SQLite. The UI is in English by default; a button switches to Korean.
 
 ## Run it
 

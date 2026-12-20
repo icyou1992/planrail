@@ -15,6 +15,7 @@ export default async function Home() {
       <div className="grid2">
         <section className="card">
           <h2>{t("templates")}</h2>
+          <p className="muted">{t("templatesHelp")}</p>
           {templates.length === 0 ? <p className="muted">{t("noTemplates")}</p> : (
             <ul className="list">
               {templates.map((tpl) => (
@@ -28,6 +29,7 @@ export default async function Home() {
         </section>
         <section className="card">
           <h2>{t("targets")}</h2>
+          <p className="muted">{t("projectsHelp")}</p>
           {targets.length === 0 ? <p className="muted">{t("noTargets")}</p> : (
             <ul className="list">
               {targets.map((x) => (

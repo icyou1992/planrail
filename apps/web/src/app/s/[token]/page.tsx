@@ -4,6 +4,8 @@ import { db } from "../../../server/db";
 import { publicView } from "../../../server/share";
 import { getT } from "../../../server/web";
 import { ShareGantt } from "./ShareGantt";
+import { Legend } from "../../gantt/Legend";
+import { messages } from "../../../lib/messages";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false, nocache: true } };
@@ -30,6 +32,8 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
       </section>
       {gantt && (
         <>
+          <p className="muted share-help">{t("shareIntro")}</p>
+          <Legend labels={messages[locale]} only={gantt.showBaseline ? ["legWork", "legGroup", "legMilestone", "legDone", "legBaseline"] : ["legWork", "legGroup", "legMilestone", "legDone"]} />
           <ShareGantt gantt={gantt} locale={locale} labels={{ name: t("name"), planEnd: t("planEnd") }} />
           <section>
             <h2>{t("schedule")}</h2>

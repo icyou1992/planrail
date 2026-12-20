@@ -113,6 +113,7 @@ function EditForm({ run, unitId, labels, onClose }: Props & { unitId: string }) 
         )}
         {!phase && <label className="inline"><input name="done" type="checkbox" checked={progress === 100} onChange={(e) => setProgress(e.target.checked ? 100 : 0)} /> {labels.done}</label>}
         {!phase && <label className="inline"><input name="locked" type="checkbox" checked={locked} onChange={(e) => setLocked(e.target.checked)} /> {labels.locked}</label>}
+        {!phase && <small className="muted">{labels.lockHelp}</small>}
         {item.baselineDue && !phase && <p className="muted">{labels.baseline}: {item.baselineStart} → {item.baselineDue}</p>}
         {error && <p role="alert" className="error">{error}</p>}
         <div className="row">
@@ -135,6 +136,7 @@ function EditForm({ run, unitId, labels, onClose }: Props & { unitId: string }) 
       {!phase && (
         <fieldset className="stack" data-testid="predecessors">
           <legend>{labels.predecessors}</legend>
+          <small className="muted">{labels.predHelp}</small>
           {incoming.length === 0 && <p className="muted">{labels.none}</p>}
           {incoming.map((l) => (
             <div key={l.from} className="row">

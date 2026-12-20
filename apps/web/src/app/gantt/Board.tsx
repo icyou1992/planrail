@@ -11,6 +11,8 @@ import { linkAction, moveAction, undoAction, unlinkAction, type MoveState } from
 import { ApplyDialog, type TemplateOption } from "./ApplyDialog";
 import { Chart, ROW_H, rangeOf, type ChartBar, type ChartLink, type ChartRow } from "./Chart";
 import { Panel, type PanelTarget } from "./Panel";
+import { HowTo } from "./Help";
+import { Legend } from "./Legend";
 
 const ZOOM = { day: 26, week: 9 } as const;
 const COLLAPSE_AT = 6;
@@ -351,25 +353,34 @@ export function Board({ runs, templates, projects, labels, locale, focus, applie
   return (
     <div className="timeline" aria-busy={pending}>
       <div className="toolbar">
-        <button type="button" onClick={() => { setPanel(null); setApplying(true); }}>{labels.assign}</button>
+        <button type="button" title={labels.tipApply} onClick={() => { setPanel(null); setApplying(true); }}>{labels.assign}</button>
         <input type="search" aria-label={labels.search} placeholder={labels.search} value={query} onChange={(e) => setQuery(e.target.value)} />
         <button type="button" className="link" onClick={() => setCollapsed(new Set())}>{labels.expandAll}</button>
         <button type="button" className="link" onClick={collapseAll}>{labels.collapseAll}</button>
-        <label className="inline"><input type="checkbox" checked={hideFinished} onChange={(e) => setHideFinished(e.target.checked)} /> {labels.hideFinished}</label>
-        <label className="inline"><input type="checkbox" checked={showBaseline} onChange={(e) => setShowBaseline(e.target.checked)} /> {labels.showBaseline}</label>
+        <label className="inline" title={labels.tipHide}><input type="checkbox" checked={hideFinished} onChange={(e) => setHideFinished(e.target.checked)} /> {labels.hideFinished}</label>
+        <label className="inline" title={labels.tipBaseline}><input type="checkbox" checked={showBaseline} onChange={(e) => setShowBaseline(e.target.checked)} /> {labels.showBaseline}</label>
         <span className="spacer" />
-        <button type="button" className={zoom === "day" ? "" : "secondary"} aria-pressed={zoom === "day"} onClick={() => setZoom("day")}>{labels.zoomDay}</button>
-        <button type="button" className={zoom === "week" ? "" : "secondary"} aria-pressed={zoom === "week"} onClick={() => setZoom("week")}>{labels.zoomWeek}</button>
-        <button type="button" className="secondary" onClick={scrollToToday}>{labels.today}</button>
+        <button type="button" className={zoom === "day" ? "" : "secondary"} title={labels.tipZoom} aria-pressed={zoom === "day"} onClick={() => setZoom("day")}>{labels.zoomDay}</button>
+        <button type="button" className={zoom === "week" ? "" : "secondary"} title={labels.tipZoom} aria-pressed={zoom === "week"} onClick={() => setZoom("week")}>{labels.zoomWeek}</button>
+        <button type="button" className="secondary" title={labels.tipToday} onClick={scrollToToday}>{labels.today}</button>
       </div>
-      <p className="muted hint">{labels.moveHint}</p>
+      {runs.length > 0 && <HowTo labels={labels} />}
+      {runs.length > 0 && <Legend labels={labels} />}
       {message && (
         <p role="status" className={message.kind === "error" ? "error" : "notice"}>
           {message.text}{" "}
           {message.undo && <button type="button" className="link" disabled={pending} onClick={() => undo(message.undo!)}>{labels.undo}</button>}
         </p>
       )}
-      {runs.length === 0 ? <p className="muted">{labels.timelineEmpty}</p> : shown.length === 0 ? <p className="muted">{labels.noMatch}</p> : (
+      {runs.length === 0 ? (
+        <section className="card start" data-testid="get-started">
+          <h2>{labels.startTitle}</h2>
+          <ol>
+            <li>{labels.start1} <Link className={templates.length ? "button secondary-link" : "button"} href="/templates/new">{labels.newTemplate}</Link></li>
+            <li>{labels.start2} <button type="button" disabled={templates.length === 0} onClick={() => setApplying(true)}>{labels.assign}</button></li>
+          </ol>
+        </section>
+      ) : shown.length === 0 ? <p className="muted">{labels.noMatch}</p> : (
         <div
           className="tl-scroll"
           ref={scroller}

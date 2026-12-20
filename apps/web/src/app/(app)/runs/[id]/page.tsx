@@ -38,6 +38,8 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
       <p><Link href="/">← {t("timelineTitle")}</Link></p>
       <h1>{run.target.name}</h1>
       <p className="muted"><Link href={`/templates/${run.templateId}`}>{run.template.name}</Link> · {run.startDate} → {run.endDate} · {t("percentDone", { n: percentOf(run.items) })}</p>
+      <p>{t("runIntro")}</p>
+      <p className="muted">{t("rebaselineHelp")}</p>
       <p className="row">
         <Link className="button" href={`/?run=${run.id}`}>{t("gantt")}</Link>
         <RebaselineButton action={rebaselineAction} id={run.id} confirm={t("confirmRebaseline")} label={t("rebaseline")} done={t("saved")} error={t("errInvalid")} />

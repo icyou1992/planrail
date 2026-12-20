@@ -2,7 +2,7 @@ import { cookies, headers } from "next/headers";
 import { pickLocale, translate, type Locale, type MessageKey } from "../lib/messages";
 
 export async function getLocale(): Promise<Locale> {
-  return pickLocale((await cookies()).get("lang")?.value, (await headers()).get("accept-language"));
+  return pickLocale((await cookies()).get("lang")?.value);
 }
 
 export async function getT() {

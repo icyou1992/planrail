@@ -62,6 +62,18 @@ await step("request guard: share paths are read-only and unknown host names are 
   assert.equal((await anon.get("/", { headers: { host: "evil.example" } })).status(), 421);
 });
 
+await step("English is the default even for a Korean browser; an empty chart says how to start", async () => {
+  const kr = await browser.newContext({ baseURL: BASE, locale: "ko-KR" });
+  const p = await kr.newPage();
+  await p.goto("/");
+  await p.getByRole("heading", { name: "Gantt chart" }).waitFor();
+  await p.getByTestId("get-started").waitFor();
+  await kr.close();
+  await page.goto("/templates/new");
+  await page.getByRole("button", { name: "Insert an example" }).click();
+  assert.match(await page.locator('textarea[name="outline"]').inputValue(), /Kickoff/);
+});
+
 await step("make a three-level template with preview", async () => {
   await page.goto("/templates/new");
   await page.fill('input[name="name"]', TEMPLATE);
@@ -76,7 +88,7 @@ await step("make a three-level template with preview", async () => {
 await step("apply it from the chart to new projects: phases, work packages and links appear", async () => {
   page.on("request", (r) => { if (r.method() === "POST" && r.headers()["next-action"]) adminPostActionId = r.headers()["next-action"]; });
   await page.goto("/");
-  await page.getByRole("button", { name: "Apply template", exact: true }).click();
+  await page.locator(".toolbar").getByRole("button", { name: "Apply template" }).click();
   const dialog = page.getByTestId("apply-dialog");
   await dialog.locator('textarea[name="newNames"]').fill(TARGETS.join("\n"));
   await dialog.locator('input[name="startDate"]').fill("2026-12-21");
@@ -88,6 +100,12 @@ await step("apply it from the chart to new projects: phases, work packages and l
   assert.equal(await attr("Acme", "u2", "data-start"), "2026-12-28");
   assert.equal(await attr("Acme", "p1", "data-due"), "2027-01-01", "phase spans its work packages");
   assert.equal(await links().count(), 3);
+  const howto = page.getByTestId("howto");
+  assert.equal(await howto.getAttribute("open"), "");
+  await page.screenshot({ path: `${SHOTS}/gantt-help.png` });
+  await howto.locator("summary").click();
+  await page.reload();
+  await page.waitForFunction(() => !document.querySelector('[data-testid="howto"]').open);
   assert.equal(await page.getByTestId("baseline").count(), 30);
 });
 

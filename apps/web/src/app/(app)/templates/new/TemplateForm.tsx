@@ -39,6 +39,14 @@ export function TemplateForm({ labels, initial }: Props) {
 
   return (
     <div className="stack card">
+      {!initial && (
+        <>
+          <p className="muted">{labels.newTemplateHelp}</p>
+          <button type="button" className="secondary" style={{ alignSelf: "flex-start" }} disabled={outlineText.trim() !== ""} onClick={() => { setName((n) => n || (labels.exampleName ?? "")); setOutlineText(labels.exampleText ?? ""); changed(); }}>
+            {labels.example}
+          </button>
+        </>
+      )}
       <label>
         {labels.templateName}
         <input value={name} onChange={(e) => { setName(e.target.value); setMessage(null); }} name="name" maxLength={120} />

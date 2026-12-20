@@ -12,11 +12,10 @@ test("placeholders match between languages", () => {
   for (const k of Object.keys(en) as (keyof typeof en)[]) assert.equal(vars(ko[k]), vars(en[k]), k);
 });
 
-test("translate fills placeholders; locale falls back from cookie to Accept-Language to English", () => {
+test("translate fills placeholders; English is the default and only the chosen cookie changes it", () => {
   assert.equal(translate("en", "percentDone", { n: 40 }), "40% done");
   assert.equal(translate("ko", "percentDone", { n: 40 }), "40% 완료");
-  assert.equal(pickLocale("ko", "en-US"), "ko");
-  assert.equal(pickLocale(undefined, "ko-KR,ko;q=0.9,en;q=0.8"), "ko");
-  assert.equal(pickLocale(undefined, "en-US,en;q=0.9"), "en");
-  assert.equal(pickLocale("fr", null), "en");
+  assert.equal(pickLocale("ko"), "ko");
+  assert.equal(pickLocale(undefined), "en");
+  assert.equal(pickLocale("fr"), "en");
 });
