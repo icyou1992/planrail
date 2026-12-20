@@ -4,13 +4,13 @@ Run the same project template for many customers, and give each project a link t
 
 [한국어](README.ko.md)
 
-Planrail is a small self-hosted tool for repeatable projects (customer onboarding, implementation, coaching). It uses OpenProject's vocabulary: project templates, projects, work packages and a Gantt chart.
+Planrail is a small self-hosted tool for repeatable projects (customer onboarding, implementation, coaching). It borrows OpenProject's words (project templates, projects, Gantt chart), and calls a work package a "step".
 
 - Paste an outline (table of contents, phase list, checklist) to make a project template.
 - Apply it to many projects at once; due dates are spread over your date range, skipping weekends and holidays.
-- Do everything on one Gantt chart: projects, their phases and work packages as rows you can fold.
-- Link work packages (finish-to-start, with a gap in working days). When one slips, the ones that depend on it move later. Nothing is pulled earlier on its own.
-- Add milestones, work packages and phases; click to edit; undo a move. Search, zoom by days or weeks.
+- Do everything on one Gantt chart: projects, their phases and steps as rows you can fold.
+- Link steps (finish-to-start, with a gap in working days). When one slips, the ones that depend on it move later. Nothing is pulled earlier on its own.
+- Add milestones, steps and phases; click to edit; undo a move. Search, zoom by days or weeks.
 - Compare with the original plan: the first dates stay as a grey bar, with the number of working days gained or lost. Track progress in percent, rolled up per phase and project.
 - Create a read-only link per project: a Gantt chart and list with titles, dates and progress (the original plan only if you choose). Internal notes, other projects and the template name are not in the response. Links expire and can be revoked.
 
@@ -18,15 +18,15 @@ Planrail is a small self-hosted tool for repeatable projects (customer onboardin
 
 | To | Do |
 | --- | --- |
-| Move a work package | Drag its bar, or focus it and press ← → |
+| Move a step | Drag its bar, or focus it and press ← → |
 | Change the due date | Drag the right edge, or Shift + ← → |
 | Move a phase or a whole project | Drag its dark bar |
-| Link two work packages | Drag the dot after a bar onto another bar, or use "Depends on" in the editor |
+| Link two steps | Drag the dot after a bar onto another bar, or use "Depends on" in the editor |
 | Remove a link | Click the arrow, or "Remove" in the editor |
 | Edit, delete, set progress | Click the bar or name (tap on a phone) |
 | Add something | The **+** on a row |
 
-A red arrow means the work package starts before the one it depends on allows. Done and locked work packages are never moved for you. On a phone, swiping scrolls; editing is done by tapping.
+A red arrow means the step starts before the one it depends on allows. Done and locked steps are never moved for you. On a phone, swiping scrolls; editing is done by tapping.
 
 It is not a full project manager: no user accounts, assignees, comments, file uploads, notifications or multi-workspace. If you need those, look at OpenProject or similar tools.
 
@@ -93,7 +93,7 @@ docker compose start
 
 - There is no login or user account. Protect the app yourself (see above).
 - Share tokens are stored only as hashes. Links expire and can be revoked. Anyone who has a link can open it.
-- Upgrading keeps your data: current dates become the original plan and work packages are linked in order. Links made before the upgrade keep showing only the progress summary. (Upgrading from the very first version also removes the old admin account.) Back up first.
+- Upgrading keeps your data: current dates become the original plan and steps are linked in order. Links made before the upgrade keep showing only the progress summary. (Upgrading from the very first version also removes the old admin account.) Back up first.
 - Found a problem? Please open a private security advisory on GitHub rather than a public issue.
 
 ## Development

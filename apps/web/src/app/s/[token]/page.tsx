@@ -40,7 +40,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
         <>
           <p className="muted share-help">{t("shareIntro")}</p>
           <Legend
-            labels={{ ...messages[locale], legWork: messages[locale].legStep, legGroup: messages[locale].legPhase }}
+            labels={{ ...messages[locale], legGroup: messages[locale].legPhase }}
             only={["legWork", "legToday", "legEnd", ...(late ? ["legOver"] : []), ...(gantt.rows.some((r) => r.kind === "phase") ? ["legGroup"] : []), ...(gantt.rows.some((r) => r.kind === "milestone") ? ["legMilestone"] : []), ...(gantt.rows.some((r) => r.progress === 100) ? ["legDone"] : []), ...(gantt.showBaseline ? ["legBaseline"] : [])]}
           />
           <ShareGantt gantt={gantt} locale={locale} labels={{ name: t("name"), planEnd: t("planEnd") }} />

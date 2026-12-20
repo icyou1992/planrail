@@ -4,6 +4,7 @@
 
 Usability pass, checked against screenshots.
 
+- "Work package" is now called "step" on screen.
 - The customer page shows when the work really ends when it runs past the target date, and fits the whole schedule without sideways scrolling.
 - Long schedules open in week view. The legend lists only the symbols on screen. The help panel starts closed.
 - "Baseline" is now called "original plan" on screen. A move says what moved.

@@ -81,12 +81,12 @@ await step("make a three-level template with preview", async () => {
   await page.getByText("Advanced: how the text is split into work").click();
   await page.selectOption("select", "2");
   await page.getByRole("button", { name: "Preview" }).click();
-  assert.match(await page.getByTestId("preview").innerText(), /4 work packages[\s\S]*Kickoff[\s\S]*Requirements[\s\S]*Review[\s\S]*Training/, "preview keeps the phases");
+  assert.match(await page.getByTestId("preview").innerText(), /4 steps[\s\S]*Kickoff[\s\S]*Requirements[\s\S]*Review[\s\S]*Training/, "preview keeps the phases");
   await page.getByRole("button", { name: "Save template" }).click();
   await page.waitForURL(/\/templates\/(?!new)[^/]+$/);
 });
 
-await step("apply it from the chart to new projects: phases, work packages and links appear", async () => {
+await step("apply it from the chart to new projects: phases, steps and links appear", async () => {
   page.on("request", (r) => { if (r.method() === "POST" && r.headers()["next-action"]) adminPostActionId = r.headers()["next-action"]; });
   await page.goto("/");
   assert.equal(await page.locator(".toolbar").count(), 0, "no toolbar on an empty chart");
@@ -100,7 +100,7 @@ await step("apply it from the chart to new projects: phases, work packages and l
   await page.getByTestId("row-Hooli").waitFor();
   assert.equal(await page.locator('[data-testid^="row-"]').count(), 5);
   assert.equal(await attr("Acme", "u2", "data-start"), "2026-12-28");
-  assert.equal(await attr("Acme", "p1", "data-due"), "2027-01-01", "phase spans its work packages");
+  assert.equal(await attr("Acme", "p1", "data-due"), "2027-01-01", "phase spans its steps");
   assert.equal(await links().count(), 3);
   const howto = page.getByTestId("howto");
   assert.equal(await howto.getAttribute("open"), null, "closed until asked");
@@ -223,7 +223,7 @@ await step("add a milestone and a phase from the chart, set a dependency in the 
   await ms.waitFor();
   await idle();
   await ms.click();
-  await panel().getByLabel("Choose a work package…").selectOption({ label: "Go-live" });
+  await panel().getByLabel("Choose a step…").selectOption({ label: "Go-live" });
   await panel().getByTestId("predecessors").getByRole("button", { name: "Add" }).click();
   await panel().getByRole("button", { name: "Remove" }).waitFor();
   await panel().getByRole("button", { name: "Close" }).click();
@@ -250,7 +250,7 @@ await step("adding a predecessor in the panel then saving keeps the pushed dates
   await bar("Globex", "u4").click();
   const was = await panel().locator('input[name="startDate"]').inputValue();
   await panel().getByTestId("predecessors").getByLabel("Gap (working days)").last().fill("30");
-  await panel().getByLabel("Choose a work package…").selectOption({ label: "Requirements" });
+  await panel().getByLabel("Choose a step…").selectOption({ label: "Requirements" });
   await panel().getByTestId("predecessors").getByRole("button", { name: "Add" }).click();
   await page.waitForFunction((v) => document.querySelector('[data-testid="edit-panel"] input[name="startDate"]')?.value !== v, was);
   const pushed = await panel().locator('input[name="startDate"]').inputValue();
