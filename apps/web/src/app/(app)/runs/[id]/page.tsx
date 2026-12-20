@@ -45,16 +45,6 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
         <RebaselineButton action={rebaselineAction} id={run.id} confirm={t("confirmRebaseline")} label={t("rebaseline")} done={t("saved")} error={t("errInvalid")} />
       </p>
       <section className="card">
-        <h2>{t("settings")}</h2>
-        <p className="muted">{t("settingsHelp")}</p>
-        <SettingsForm runId={run.id} startDate={run.startDate} endDate={run.endDate} holidays={run.holidays.split(",").filter(Boolean).join(", ")} labels={{ start: t("startDate"), end: t("endDate"), holidays: t("holidays"), save: t("saveChanges"), saved: t("saved"), error: t("errInvalid"), overflowNote: t("overflowNote"), redistributeConflict: t("redistributeConflict") }}>
-          <WorkDays locale={locale} legend={t("workDays")} selected={parseWorkDays(run.workDays)} />
-        </SettingsForm>
-      </section>
-      <section className="card">
-        <NoteForm runId={run.id} note={run.internalNote} labels={{ title: t("internalNote"), save: t("saveNote"), saved: t("saved"), error: t("errInvalid") }} />
-      </section>
-      <section className="card">
         <h2>{t("shareTitle")}</h2>
         <p className="muted">{t("shareHelp")}</p>
         <LinkManager
@@ -65,6 +55,16 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
             active: m.statusActive, revoked: m.statusRevoked, expired: m.statusExpired, views: m.views, lastViewed: m.lastViewed, error: m.errInvalid, showBaseline: m.showBaselineOnLink, confirmRevoke: m.confirmRevoke,
           }}
         />
+      </section>
+      <section className="card">
+        <h2>{t("settings")}</h2>
+        <p className="muted">{t("settingsHelp")}</p>
+        <SettingsForm runId={run.id} startDate={run.startDate} endDate={run.endDate} holidays={run.holidays.split(",").filter(Boolean).join(", ")} labels={{ start: t("startDate"), end: t("endDate"), holidays: t("holidays"), save: t("saveChanges"), holidaysExample: t("holidaysExample"), saved: t("saved"), error: t("errInvalid"), overflowNote: t("overflowNote"), redistributeConflict: t("redistributeConflict") }}>
+          <WorkDays locale={locale} legend={t("workDays")} selected={parseWorkDays(run.workDays)} />
+        </SettingsForm>
+      </section>
+      <section className="card">
+        <NoteForm runId={run.id} note={run.internalNote} labels={{ title: t("internalNote"), save: t("saveNote"), saved: t("saved"), error: t("errInvalid") }} />
       </section>
       <DeleteButton action={deleteRunAction} id={run.id} confirm={t("confirmDeleteRun")} label={t("deleteSchedule")} to="/" errorText={t("errInvalid")} />
     </>

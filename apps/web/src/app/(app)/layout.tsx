@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { NavLinks } from "./NavLinks";
 import type { ReactNode } from "react";
 import { getT } from "../../server/web";
 import { setLanguageAction } from "../actions";
@@ -11,8 +11,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <>
       <header className="nav">
         <strong>{t("appName")}</strong>
-        <Link href="/">{t("navTimeline")}</Link>
-        <Link href="/manage">{t("navManage")}</Link>
+        <NavLinks gantt={t("navTimeline")} manage={t("navManage")} />
         <span className="spacer" />
         <form action={setLanguageAction}>
           <input type="hidden" name="lang" value={locale === "ko" ? "en" : "ko"} />

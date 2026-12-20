@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toDayNumber } from "@planrail/schedule";
 import type { PublicGantt } from "../../../server/share";
 import { Chart, rangeOf, type ChartRow } from "../../gantt/Chart";
@@ -33,14 +33,30 @@ export function ShareGantt({ gantt, locale, labels }: { gantt: PublicGantt; loca
       due: toDayNumber(r.dueDate),
       title: `${r.title}\n${r.startDate} → ${r.dueDate}`,
       progress: r.progress,
+      over: r.progress < 100 && toDayNumber(r.dueDate) > endDay ? Math.max(toDayNumber(r.startDate), endDay + 1) : undefined,
       done: r.progress === 100,
       baseline: gantt.showBaseline && r.baselineDue ? { start: toDayNumber(r.baselineStart), due: toDayNumber(r.baselineDue) } : null,
     }],
   }));
   const { min, max } = rangeOf(rows);
+  // 받는 사람은 확대 버튼이 없다. 시작부터 종료일까지가 가로 스크롤 없이 보이게 하루 폭을 맞춘다.
+  const box = useRef<HTMLDivElement>(null);
+  const [dayW, setDayW] = useState(18);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const fit = () => {
+      const label = parseFloat(getComputedStyle(el).getPropertyValue("--tl-label")) || 0;
+      if (el.clientWidth) setDayW(Math.max(2, Math.min(18, (el.clientWidth - label) / (max - min + 1))));
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [min, max]);
   return (
-    <div className="tl-scroll share-gantt" data-testid="share-gantt">
-      <Chart rows={rows} links={gantt.links.map((l) => ({ key: `${l.from}-${l.to}`, from: l.from, to: l.to, bad: false, title: "" }))} min={min} max={max} dayW={18} locale={locale} today={today} endLabel={labels.planEnd} head={<div className="tl-cells"><span className="tl-name">{labels.name}</span></div>} />
+    <div ref={box} className="tl-scroll share-gantt" data-testid="share-gantt">
+      <Chart rows={rows} links={gantt.links.map((l) => ({ key: `${l.from}-${l.to}`, from: l.from, to: l.to, bad: false, title: "" }))} min={min} max={max} dayW={dayW} locale={locale} today={today} endLabel={labels.planEnd} head={<div className="tl-cells"><span className="tl-name">{labels.name}</span></div>} />
     </div>
   );
 }

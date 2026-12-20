@@ -18,6 +18,8 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
   if (!view) notFound();
   const { t, locale } = await getT();
   const gantt = view.gantt;
+  const lastDue = gantt?.rows.map((r) => r.dueDate).sort().at(-1);
+  const late = !!gantt && !!lastDue && lastDue > gantt.endDate;
   return (
     <main className={`center share${gantt ? " wide" : ""}`}>
       <p className="muted">{t("publicTitle")}</p>
@@ -25,7 +27,11 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
       <div className="meter" role="progressbar" aria-valuenow={view.percent} aria-valuemin={0} aria-valuemax={100}>
         <div style={{ width: `${view.percent}%` }} />
       </div>
-      <p data-testid="share-percent"><strong>{view.percent}%</strong> <span className="muted">({view.doneCount}/{view.totalCount})</span></p>
+      <p data-testid="share-percent">
+        {gantt && gantt.rows.length > 0
+          ? t("shareSummary", { p: view.percent, done: view.doneCount, total: view.totalCount, start: gantt.rows.map((r) => r.startDate).sort()[0]!, end: late ? `${lastDue} (${t("targetFinish", { date: gantt.endDate })})` : gantt.endDate })
+          : <><strong>{view.percent}%</strong> <span className="muted">({view.doneCount}/{view.totalCount})</span></>}
+      </p>
       <section>
         <h2>{t("nextDue")}</h2>
         {view.nextDue ? <p data-testid="share-next">{view.nextDue.title} <span className="muted">· {view.nextDue.dueDate}</span></p> : <p>{t("nothingDue")}</p>}
@@ -33,7 +39,10 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
       {gantt && (
         <>
           <p className="muted share-help">{t("shareIntro")}</p>
-          <Legend labels={messages[locale]} only={gantt.showBaseline ? ["legWork", "legGroup", "legMilestone", "legDone", "legBaseline"] : ["legWork", "legGroup", "legMilestone", "legDone"]} />
+          <Legend
+            labels={{ ...messages[locale], legWork: messages[locale].legStep, legGroup: messages[locale].legPhase }}
+            only={["legWork", "legToday", "legEnd", ...(late ? ["legOver"] : []), ...(gantt.rows.some((r) => r.kind === "phase") ? ["legGroup"] : []), ...(gantt.rows.some((r) => r.kind === "milestone") ? ["legMilestone"] : []), ...(gantt.rows.some((r) => r.progress === 100) ? ["legDone"] : []), ...(gantt.showBaseline ? ["legBaseline"] : [])]}
+          />
           <ShareGantt gantt={gantt} locale={locale} labels={{ name: t("name"), planEnd: t("planEnd") }} />
           <section>
             <h2>{t("schedule")}</h2>

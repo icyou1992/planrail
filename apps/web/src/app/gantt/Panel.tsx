@@ -15,10 +15,13 @@ export function Panel(props: Props) {
   return "add" in props.target ? <AddForm {...props} add={props.target.add} /> : <EditForm {...props} unitId={props.target.unitId} />;
 }
 
-function Shell({ title, sub, onClose, children }: { title: string; sub: string; onClose: () => void; children: React.ReactNode }) {
+function Shell({ title, sub, close, onClose, children }: { title: string; sub: string; close: string; onClose: () => void; children: React.ReactNode }) {
   return (
     <div className="panel" role="dialog" aria-label={title} data-testid="edit-panel" onKeyDown={(e) => e.key === "Escape" && onClose()}>
-      <h2>{title}</h2>
+      <div className="panel-head">
+        <h2>{title}</h2>
+        <button type="button" className="link x" aria-label={close} title={close} onClick={onClose}>×</button>
+      </div>
       <p className="muted">{sub}</p>
       {children}
     </div>
@@ -49,7 +52,7 @@ function AddForm({ run, add, labels, onClose }: Props & { add: { parentId?: stri
   const [dueDate, setDue] = useState(last);
   const { error, pending, apply } = useApply(labels, onClose);
   return (
-    <Shell title={labels.addWorkPackage} sub={`${run.targetName}${anchor ? ` · ${anchor.title}` : ""}`} onClose={() => onClose()}>
+    <Shell close={labels.close} title={labels.addWorkPackage} sub={`${run.targetName}${anchor ? ` · ${anchor.title}` : ""}`} onClose={() => onClose()}>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); apply(() => addItemAction({ runId: run.runId, kind, ...add, title, startDate, dueDate })); }}>
         <label>{labels.kind}
           <select name="kind" value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
@@ -64,7 +67,6 @@ function AddForm({ run, add, labels, onClose }: Props & { add: { parentId?: stri
         {error && <p role="alert" className="error">{error}</p>}
         <div className="row">
           <button type="submit" disabled={pending || title.trim() === ""}>{labels.add}</button>
-          <button type="button" className="secondary" onClick={() => onClose()}>{labels.close}</button>
         </div>
       </form>
     </Shell>
@@ -101,8 +103,8 @@ function EditForm({ run, unitId, labels, onClose }: Props & { unitId: string }) 
     });
 
   return (
-    <Shell title={labels.editTitle} sub={`${run.targetName} · ${run.templateName}`} onClose={() => onClose()}>
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); save(); }}>
+    <Shell close={labels.close} title={labels.editTitle} sub={`${run.targetName} · ${run.templateName}`} onClose={() => onClose()}>
+      <form id="edit-item" className="stack" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <label>{labels.title}<input name="title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} autoFocus /></label>
         {hasWork && <label>{item.kind === "milestone" ? labels.date : labels.startDate}<input name="startDate" type="date" required value={startDate} onChange={(e) => setStart(e.target.value)} /></label>}
         {item.kind === "task" && <label>{labels.dueDate}<input name="dueDate" type="date" required value={dueDate} min={startDate} onChange={(e) => setDue(e.target.value)} /></label>}
@@ -115,22 +117,6 @@ function EditForm({ run, unitId, labels, onClose }: Props & { unitId: string }) 
         {!phase && <label className="inline"><input name="locked" type="checkbox" checked={locked} onChange={(e) => setLocked(e.target.checked)} /> {labels.locked}</label>}
         {!phase && <small className="muted">{labels.lockHelp}</small>}
         {item.baselineDue && !phase && <p className="muted">{labels.baseline}: {item.baselineStart} → {item.baselineDue}</p>}
-        {error && <p role="alert" className="error">{error}</p>}
-        <div className="row">
-          <button type="submit" disabled={pending}>{labels.saveChanges}</button>
-          <button type="button" className="secondary" onClick={() => onClose()}>{labels.close}</button>
-          <button
-            type="button"
-            className="link danger"
-            disabled={pending}
-            onClick={() => {
-              const msg = below.length > 0 ? labels.confirmDeletePhase.replace("{n}", String(below.length)) : labels.confirmDeleteItem;
-              if (window.confirm(msg)) apply(() => deleteItemAction({ runId, unitId }));
-            }}
-          >
-            {labels.delete}
-          </button>
-        </div>
       </form>
 
       {!phase && (
@@ -157,6 +143,21 @@ function EditForm({ run, unitId, labels, onClose }: Props & { unitId: string }) 
           </div>
         </fieldset>
       )}
+      {error && <p role="alert" className="error">{error}</p>}
+      <div className="row panel-actions">
+        <button type="submit" form="edit-item" disabled={pending}>{labels.saveChanges}</button>
+        <button
+          type="button"
+          className="link danger"
+          disabled={pending}
+          onClick={() => {
+            const msg = below.length > 0 ? labels.confirmDeletePhase.replace("{n}", String(below.length)) : labels.confirmDeleteItem;
+            if (window.confirm(msg)) apply(() => deleteItemAction({ runId, unitId }));
+          }}
+        >
+          {labels.delete}
+        </button>
+      </div>
     </Shell>
   );
 }

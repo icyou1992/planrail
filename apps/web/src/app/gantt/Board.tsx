@@ -14,8 +14,9 @@ import { Panel, type PanelTarget } from "./Panel";
 import { HowTo } from "./Help";
 import { Legend } from "./Legend";
 
-const ZOOM = { day: 26, week: 9 } as const;
+const ZOOM = { day: 26, week: 12 } as const;
 const COLLAPSE_AT = 6;
+const WEEKS_OVER_DAYS = 42; // 이보다 긴 일정은 하루 폭으로는 한 화면에 안 들어온다
 
 type Props = {
   runs: RunDto[];
@@ -43,7 +44,11 @@ export function Board({ runs, templates, projects, labels, locale, focus, applie
   const [query, setQuery] = useState("");
   const [hideFinished, setHideFinished] = useState(false);
   const [showBaseline, setShowBaseline] = useState(true);
-  const [zoom, setZoom] = useState<keyof typeof ZOOM>("day");
+  const [zoom, setZoom] = useState<keyof typeof ZOOM>(() => {
+    const days = runs.flatMap((r) => [toDayNumber(r.startDate), toDayNumber(r.endDate)]);
+    return days.length && Math.max(...days) - Math.min(...days) > WEEKS_OVER_DAYS ? "week" : "day";
+  });
+  const [moreOptions, setMoreOptions] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(
     () => new Set(focus ? runs.filter((r) => r.runId !== focus).map((r) => r.runId) : runs.length >= COLLAPSE_AT ? runs.map((r) => r.runId) : []),
   );
@@ -73,24 +78,30 @@ export function Board({ runs, templates, projects, labels, locale, focus, applie
     [runs, q, hideFinished],
   );
 
-  const commit = (runId: string, request: () => Promise<MoveState>, link?: { from: string; to: string }) =>
+  const commit = (runId: string, request: () => Promise<MoveState>, link?: { from: string; to: string }, movedId?: string) =>
     startTransition(async () => {
       const res = await request();
-      report(runId, res, link);
+      report(runId, res, link, movedId);
       router.refresh();
     });
 
-  function report(runId: string, res: MoveState, link?: { from: string; to: string }) {
+  function report(runId: string, res: MoveState, link?: { from: string; to: string }, movedId?: string) {
     if (!res.ok) return setMessage({ kind: "error", text: labels[res.error] });
     if (!res.moved && !link) return;
     const run = runs.find((r) => r.runId === runId);
     const titleOf = (id: string) => run?.items.find((i) => i.unitId === id)?.title ?? id;
     const notes: string[] = [];
+    const movedText = () => {
+      const name = movedId ? run?.items.find((i) => i.unitId === movedId)?.title : run?.targetName;
+      const others = res.previous.filter((x) => x.unitId !== movedId && run?.items.some((i) => i.unitId === x.unitId && i.kind !== "phase")).length;
+      const head = name ? labels.movedNamed.replace("{name}", name) : labels.moved;
+      return others > 0 && movedId ? `${head} ${labels.movedOthers.replace("{n}", String(others))}` : head;
+    };
     if (res.overflow.length) notes.push(labels.overflowNote);
     if (res.conflicts.length) notes.push(labels.conflictNote.replace("{items}", res.conflicts.map((c) => `${titleOf(c.from)} → ${titleOf(c.to)}`).join(", ")));
     setMessage({
       kind: notes.length ? "warn" : "ok",
-      text: [link ? labels.linked : labels.moved, ...notes].join(" "),
+      text: [link ? labels.linked : movedText(), ...notes].join(" "),
       undo: res.previous.length || link ? { runId, items: res.previous, link } : undefined,
     });
   }
@@ -132,7 +143,7 @@ export function Board({ runs, templates, projects, labels, locale, focus, applie
     const delta = Math.round(d.dx / dayW);
     if (delta === 0) return;
     const date = fromDayNumber((d.kind === "move" ? d.startDay : d.dueDay) + delta);
-    commit(d.runId, () => moveAction({ runId: d.runId, unitId: d.unitId, kind: d.kind === "resize" ? "resize" : "move", date }));
+    commit(d.runId, () => moveAction({ runId: d.runId, unitId: d.unitId, kind: d.kind === "resize" ? "resize" : "move", date }), undefined, d.unitId);
   };
 
   const keys = (e: React.KeyboardEvent, run: RunDto, unitId: string | undefined, node: { startDate: string; dueDate: string }, movable: boolean, resizable: boolean) => {
@@ -148,16 +159,25 @@ export function Board({ runs, templates, projects, labels, locale, focus, applie
     const cal = compileCalendar({ workDays: run.workDays, holidays: run.holidays });
     const resize = e.shiftKey && resizable;
     const date = cal.addWorkdays(resize ? node.dueDate : node.startDate, step);
-    commit(run.runId, () => moveAction({ runId: run.runId, unitId, kind: resize ? "resize" : "move", date }));
+    commit(run.runId, () => moveAction({ runId: run.runId, unitId, kind: resize ? "resize" : "move", date }), undefined, unitId);
   };
 
   /* ── 행 만들기 ── */
   const rows: ChartRow[] = [];
   const links: ChartLink[] = [];
+  const seen = new Set(["legWork", "legGroup", "legToday", "legEnd"]); // 범례는 화면에 있는 기호만
+  if (showBaseline) seen.add("legBaseline");
   for (const run of shown) {
     const tree = buildTree(run.items);
     const leaves = tree.filter((n) => n.kind !== "phase");
     const endDay = toDayNumber(run.endDate);
+    for (const i of run.items) {
+      if (i.kind === "milestone") seen.add("legMilestone");
+      if (i.done) seen.add("legDone");
+      if (i.locked) seen.add("legLocked");
+      if (i.kind !== "phase" && !i.done && toDayNumber(i.dueDate) > endDay) seen.add("legOver");
+      if (i.baselineDue && i.baselineDue !== i.dueDate) seen.add("legSlip");
+    }
     const holidays = run.holidays.map(toDayNumber);
     const open = q ? true : !collapsed.has(run.runId); // 검색 중에는 찾은 것이 보이게 편다
     const span = leaves.length
@@ -189,6 +209,7 @@ export function Board({ runs, templates, projects, labels, locale, focus, applie
       title: `${run.targetName}\n${span.startDate} → ${span.dueDate}`,
       progress: run.percent,
       done: run.percent === 100,
+      over: run.percent === 100 ? undefined : toDayNumber(span.dueDate) > endDay ? Math.max(toDayNumber(span.startDate), endDay + 1) : undefined,
       shift: shiftFor(null),
       attrs: {
         role: "button",
@@ -221,11 +242,13 @@ export function Board({ runs, templates, projects, labels, locale, focus, applie
           <span className="tl-name">
             <button type="button" className="tl-toggle" aria-expanded={open} aria-label={`${labels.toggle}: ${run.targetName}`} onClick={() => toggle(run.runId)}>{open ? "▾" : "▸"}</button>
             <Link href={`/runs/${run.runId}`} title={run.templateName}><strong>{run.targetName}</strong></Link>
-            <small className="muted tl-sub">{run.templateName}</small>
+            <Link className="tl-share" href={`/runs/${run.runId}`} title={labels.tipShare}>{labels.shareShort}</Link>
             <button type="button" className="tl-add" aria-label={`${labels.addWorkPackage}: ${run.targetName}`} onClick={() => setPanel({ runId: run.runId, add: {} })}>+</button>
           </span>
           <span className="tl-col">{span.startDate.slice(5)}</span>
-          <span className="tl-col">{span.dueDate.slice(5)}</span>
+          {toDayNumber(span.dueDate) > endDay
+            ? <span className="tl-col error" title={labels.pastFinish.replace("{date}", run.endDate)}>{span.dueDate.slice(5)}</span>
+            : <span className="tl-col">{span.dueDate.slice(5)}</span>}
           <span className="tl-col">{run.percent}%</span>
         </div>
       ),
@@ -285,7 +308,7 @@ export function Board({ runs, templates, projects, labels, locale, focus, applie
       rows.push({
         key,
         testId: `item-${run.targetName}-${n.unitId}`,
-        className: n.kind,
+        className: panel && "unitId" in panel && panel.runId === run.runId && panel.unitId === n.unitId ? `${n.kind} selected` : n.kind,
         holidays,
         endDay,
         bars: [bar],
@@ -310,6 +333,7 @@ export function Board({ runs, templates, projects, labels, locale, focus, applie
     const bad = new Set(violated(leaves.map((l) => ({ id: l.unitId, startDate: l.startDate, dueDate: l.dueDate })), run.links, { workDays: run.workDays, holidays: run.holidays }).map((v) => `${v.from}>${v.to}`));
     const titleOf = (id: string) => run.items.find((i) => i.unitId === id)?.title ?? id;
     for (const l of run.links) {
+      if (bad.has(`${l.from}>${l.to}`)) seen.add("legBad");
       links.push({
         key: `${run.runId}-${l.from}-${l.to}`,
         testId: `${run.targetName}-${l.from}-${l.to}`,
@@ -352,20 +376,25 @@ export function Board({ runs, templates, projects, labels, locale, focus, applie
 
   return (
     <div className="timeline" aria-busy={pending}>
-      <div className="toolbar">
-        <button type="button" title={labels.tipApply} onClick={() => { setPanel(null); setApplying(true); }}>{labels.assign}</button>
-        <input type="search" aria-label={labels.search} placeholder={labels.search} value={query} onChange={(e) => setQuery(e.target.value)} />
-        <button type="button" className="link" onClick={() => setCollapsed(new Set())}>{labels.expandAll}</button>
-        <button type="button" className="link" onClick={collapseAll}>{labels.collapseAll}</button>
-        <label className="inline" title={labels.tipHide}><input type="checkbox" checked={hideFinished} onChange={(e) => setHideFinished(e.target.checked)} /> {labels.hideFinished}</label>
-        <label className="inline" title={labels.tipBaseline}><input type="checkbox" checked={showBaseline} onChange={(e) => setShowBaseline(e.target.checked)} /> {labels.showBaseline}</label>
-        <span className="spacer" />
-        <button type="button" className={zoom === "day" ? "" : "secondary"} title={labels.tipZoom} aria-pressed={zoom === "day"} onClick={() => setZoom("day")}>{labels.zoomDay}</button>
-        <button type="button" className={zoom === "week" ? "" : "secondary"} title={labels.tipZoom} aria-pressed={zoom === "week"} onClick={() => setZoom("week")}>{labels.zoomWeek}</button>
-        <button type="button" className="secondary" title={labels.tipToday} onClick={scrollToToday}>{labels.today}</button>
-      </div>
+      {runs.length > 0 && (
+        <div className={`toolbar${moreOptions ? " open" : ""}`}>
+          <button type="button" title={labels.tipApply} onClick={() => { setPanel(null); setApplying(true); }}>{labels.assign}</button>
+          <input type="search" aria-label={labels.search} placeholder={labels.search} value={query} onChange={(e) => setQuery(e.target.value)} />
+          <button type="button" className="secondary phone-only" aria-expanded={moreOptions} onClick={() => setMoreOptions((v) => !v)}>{labels.viewOptions}</button>
+          <span className="extra">
+            <button type="button" className="link" onClick={() => setCollapsed(new Set())}>{labels.expandAll}</button>
+            <button type="button" className="link" onClick={collapseAll}>{labels.collapseAll}</button>
+            <label className="inline" title={labels.tipHide}><input type="checkbox" checked={hideFinished} onChange={(e) => setHideFinished(e.target.checked)} /> {labels.hideFinished}</label>
+            <label className="inline" title={labels.tipBaseline}><input type="checkbox" checked={showBaseline} onChange={(e) => setShowBaseline(e.target.checked)} /> {labels.showBaseline}</label>
+          </span>
+          <span className="spacer" />
+          <button type="button" className={zoom === "day" ? "" : "secondary"} title={labels.tipZoom} aria-pressed={zoom === "day"} onClick={() => setZoom("day")}>{labels.zoomDay}</button>
+          <button type="button" className={zoom === "week" ? "" : "secondary"} title={labels.tipZoom} aria-pressed={zoom === "week"} onClick={() => setZoom("week")}>{labels.zoomWeek}</button>
+          <button type="button" className="secondary" title={labels.tipToday} onClick={scrollToToday}>{labels.today}</button>
+        </div>
+      )}
       {runs.length > 0 && <HowTo labels={labels} />}
-      {runs.length > 0 && <Legend labels={labels} />}
+      {runs.length > 0 && <Legend labels={labels} only={[...seen]} />}
       {message && (
         <p role="status" className={message.kind === "error" ? "error" : "notice"}>
           {message.text}{" "}
@@ -376,7 +405,7 @@ export function Board({ runs, templates, projects, labels, locale, focus, applie
         <section className="card start" data-testid="get-started">
           <h2>{labels.startTitle}</h2>
           <ol>
-            <li>{labels.start1} <Link className={templates.length ? "button secondary-link" : "button"} href="/templates/new">{labels.newTemplate}</Link></li>
+            <li>{labels.start1} <Link className={templates.length ? "button secondary" : "button"} href="/templates/new">{labels.newTemplate}</Link></li>
             <li>{labels.start2} <button type="button" disabled={templates.length === 0} onClick={() => setApplying(true)}>{labels.assign}</button></li>
           </ol>
         </section>
@@ -417,7 +446,7 @@ export function Board({ runs, templates, projects, labels, locale, focus, applie
           labels={labels}
           onClose={(result) => {
             setPanel(null);
-            if (result?.ok && result.moved) report(panelRun.runId, result);
+            if (result?.ok && result.moved) report(panelRun.runId, result, undefined, "unitId" in panel ? panel.unitId : undefined);
             router.refresh();
           }}
         />

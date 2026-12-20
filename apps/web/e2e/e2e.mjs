@@ -78,9 +78,10 @@ await step("make a three-level template with preview", async () => {
   await page.goto("/templates/new");
   await page.fill('input[name="name"]', TEMPLATE);
   await page.fill('textarea[name="outline"]', OUTLINE);
+  await page.getByText("Advanced: how the text is split into work").click();
   await page.selectOption("select", "2");
   await page.getByRole("button", { name: "Preview" }).click();
-  assert.match(await page.getByTestId("preview").innerText(), /4 work packages/);
+  assert.match(await page.getByTestId("preview").innerText(), /4 work packages[\s\S]*Kickoff[\s\S]*Requirements[\s\S]*Review[\s\S]*Training/, "preview keeps the phases");
   await page.getByRole("button", { name: "Save template" }).click();
   await page.waitForURL(/\/templates\/(?!new)[^/]+$/);
 });
@@ -88,7 +89,8 @@ await step("make a three-level template with preview", async () => {
 await step("apply it from the chart to new projects: phases, work packages and links appear", async () => {
   page.on("request", (r) => { if (r.method() === "POST" && r.headers()["next-action"]) adminPostActionId = r.headers()["next-action"]; });
   await page.goto("/");
-  await page.locator(".toolbar").getByRole("button", { name: "Apply template" }).click();
+  assert.equal(await page.locator(".toolbar").count(), 0, "no toolbar on an empty chart");
+  await page.getByTestId("get-started").getByRole("button", { name: "Apply template" }).click();
   const dialog = page.getByTestId("apply-dialog");
   await dialog.locator('textarea[name="newNames"]').fill(TARGETS.join("\n"));
   await dialog.locator('input[name="startDate"]').fill("2026-12-21");
@@ -101,11 +103,12 @@ await step("apply it from the chart to new projects: phases, work packages and l
   assert.equal(await attr("Acme", "p1", "data-due"), "2027-01-01", "phase spans its work packages");
   assert.equal(await links().count(), 3);
   const howto = page.getByTestId("howto");
-  assert.equal(await howto.getAttribute("open"), "");
-  await page.screenshot({ path: `${SHOTS}/gantt-help.png` });
+  assert.equal(await howto.getAttribute("open"), null, "closed until asked");
   await howto.locator("summary").click();
+  await page.screenshot({ path: `${SHOTS}/gantt-help.png` });
   await page.reload();
-  await page.waitForFunction(() => !document.querySelector('[data-testid="howto"]').open);
+  await page.waitForFunction(() => document.querySelector('[data-testid="howto"]').open);
+  await page.getByTestId("howto").locator("summary").click();
   assert.equal(await page.getByTestId("baseline").count(), 30);
 });
 
@@ -304,9 +307,9 @@ await step("collapse, search, week zoom, hide baseline, today", async () => {
   assert.ok((await bar("Acme", "u1").boundingBox()).width < wide / 2);
   await page.screenshot({ path: `${SHOTS}/gantt-weeks.png` });
   await page.getByRole("button", { name: "Days" }).click();
-  await page.getByLabel("Show baseline").uncheck();
+  await page.getByLabel("Show original plan").uncheck();
   assert.equal(await page.getByTestId("baseline").count(), 0);
-  await page.getByLabel("Show baseline").check();
+  await page.getByLabel("Show original plan").check();
   await page.getByRole("button", { name: "Today" }).click();
 });
 
@@ -324,7 +327,7 @@ await step("project page: note, weekdays stay as set, new finish date, rebaselin
   assert.equal(await page.getByLabel("Fri").isChecked(), false);
   await page.reload();
   assert.equal(await page.getByLabel("Fri").isChecked(), false);
-  await page.getByRole("button", { name: "Set current dates as baseline" }).click();
+  await page.getByRole("button", { name: "Set current dates as original plan" }).click();
   await page.getByText("Saved.").waitFor();
   await page.getByRole("link", { name: "Open in Gantt chart" }).click();
   await page.waitForURL(/\/\?run=/);
@@ -358,6 +361,11 @@ await step("share link: read-only chart and list, no internal data, locked down 
   await v.getByTestId("share-gantt").waitFor();
   assert.equal(await v.getByTestId("baseline").count(), 0);
   assert.equal(await v.locator("button, input, a").count(), 0, "read only");
+  await v.waitForTimeout(400);
+  assert.ok(await v.getByTestId("share-gantt").evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "the whole schedule fits without sideways scrolling");
+  const summary = await v.getByTestId("share-percent").innerText();
+  const lastDue = (await v.getByTestId("share-list").innerText()).match(/→ \d{4}-\d\d-\d\d/g).map((x) => x.slice(2)).sort().at(-1);
+  assert.ok(summary.match(/→ (\d{4}-\d\d-\d\d)/)[1] >= lastDue, `summary must not end before the work does (${lastDue}): ${summary}`);
   await v.screenshot({ path: `${SHOTS}/share.png`, fullPage: true });
   await v.setViewportSize({ width: 390, height: 780 });
   assert.equal(await v.getByTestId("share-gantt").isVisible(), false);

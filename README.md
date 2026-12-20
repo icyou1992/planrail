@@ -11,7 +11,7 @@ Planrail is a small self-hosted tool for repeatable projects (customer onboardin
 - Do everything on one Gantt chart: projects, their phases and work packages as rows you can fold.
 - Link work packages (finish-to-start, with a gap in working days). When one slips, the ones that depend on it move later. Nothing is pulled earlier on its own.
 - Add milestones, work packages and phases; click to edit; undo a move. Search, zoom by days or weeks.
-- Compare with the baseline: the original dates stay as a grey bar, with the number of working days gained or lost. Track progress in percent, rolled up per phase and project.
+- Compare with the original plan: the first dates stay as a grey bar, with the number of working days gained or lost. Track progress in percent, rolled up per phase and project.
 - Create a read-only link per project: a Gantt chart and list with titles, dates and progress (the original plan only if you choose). Internal notes, other projects and the template name are not in the response. Links expire and can be revoked.
 
 ### Using the chart
@@ -93,7 +93,7 @@ docker compose start
 
 - There is no login or user account. Protect the app yourself (see above).
 - Share tokens are stored only as hashes. Links expire and can be revoked. Anyone who has a link can open it.
-- Upgrading keeps your data: current dates become the baseline and work packages are linked in order. Links made before the upgrade keep showing only the progress summary. (Upgrading from the very first version also removes the old admin account.) Back up first.
+- Upgrading keeps your data: current dates become the original plan and work packages are linked in order. Links made before the upgrade keep showing only the progress summary. (Upgrading from the very first version also removes the old admin account.) Back up first.
 - Found a problem? Please open a private security advisory on GitHub rather than a public issue.
 
 ## Development

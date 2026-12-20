@@ -79,9 +79,9 @@ export function Chart({ rows, links, min, max, dayW, locale, today, head, endLab
             const { dow, weekend } = off(d);
             const date = fromDayNumber(d);
             return (
-              <div key={d} className={`tl-day${weekend ? " off" : ""}`} style={{ left: x(d), width: dayW }}>
+              <div key={d} className={`tl-day${weekend ? " off" : ""}${dayW < 18 ? " narrow" : ""}`} style={{ left: x(d), width: dayW }}>
                 {(date.endsWith("-01") || d === min) && <b className="tl-month">{date.slice(0, 7)}</b>}
-                {(dayW >= 18 || dow === 1) && <span>{Number(date.slice(8))}</span>}
+                {(dayW >= 18 || (dow === 1 && dayW * 7 >= 18)) && <span>{Number(date.slice(8))}</span>}
                 {dayW >= 18 && <small>{WEEKDAY[locale][dow]}</small>}
               </div>
             );

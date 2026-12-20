@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+Usability pass, checked against screenshots.
+
+- The customer page shows when the work really ends when it runs past the target date, and fits the whole schedule without sideways scrolling.
+- Long schedules open in week view. The legend lists only the symbols on screen. The help panel starts closed.
+- "Baseline" is now called "original plan" on screen. A move says what moved.
+- Template preview keeps phases. Share is reachable from the chart row. Phone toolbar is shorter.
+
 ## v0.1.0 (2026-12-20)
 
 First tagged release.

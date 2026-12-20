@@ -84,3 +84,26 @@ details.card summary { cursor:pointer; font-weight:600; }
 .lg-over { background:repeating-linear-gradient(45deg,#c9d3f5 0 3px,#46527a 3px 6px); } .lg-bad { height:2px; background:var(--err); }
 .start ol li { margin:0 0 .9rem; } .start .button, .start button { margin-left:.5rem; }
 @media (max-width:760px) { .howto dl { grid-template-columns:1fr; } }
+.nav a[aria-current="page"] { font-weight:700; color:var(--fg); text-decoration:none; border-bottom:2px solid var(--accent); }
+.button.secondary { background:#fff; color:var(--accent); border:1px solid var(--accent); }
+.toolbar .extra { display:contents; }
+.phone-only { display:none; }
+.tl-dot { opacity:.45; } .tl-row:hover .tl-dot { opacity:1; } @media (hover:none) { .tl-dot { display:none; } }
+.tl-share { flex:none; font-size:.72rem; }
+.tl-row.selected, .tl-row.selected .tl-label { background:#fff3d6; }
+.panel-head { display:flex; justify-content:space-between; align-items:center; } .panel-head .x { font-size:1.6rem; line-height:1; text-decoration:none; }
+.panel > * { flex:none; } .panel-actions { position:sticky; bottom:-1rem; background:var(--card); border-top:1px solid var(--line); padding:.7rem 0; margin-bottom:-1rem; align-items:center; }
+.lg-slip { width:auto; height:auto; } .lg-slip::before { content:"+2d"; color:var(--err); }
+details > summary { cursor:pointer; }
+@media (max-width:760px) {
+  .phone-only { display:block; } .howto .desk-only { display:none; }
+  .toolbar:not(.open) .extra { display:none; }
+  .legend { font-size:.72rem; gap:.15rem .7rem; }
+  .tl-share { display:none; }
+}
+.tl-day > span { position:relative; z-index:1; white-space:nowrap; }
+.tl-day.narrow { align-items:flex-start; padding-left:2px; }
+@media (max-width:760px) { :root { --tl-label:190px; } .share { --tl-label:190px; } .tl-name [data-testid="slip"] { display:none; } .tl-name { padding-left:0; } .tl-toggle { width:.8rem; } }
+.tl-row.phase .tl-text { font-weight:600; }
+.panel-actions .danger { margin-left:auto; }
+@media (max-width:760px) { .timeline-intro, .timeline > .legend { display:none; } .timeline > .howto[open] + .legend { display:flex; } h1 { font-size:1.2rem; } .nav { gap:.45rem; font-size:.9rem; } }

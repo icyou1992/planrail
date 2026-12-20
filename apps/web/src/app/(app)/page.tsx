@@ -13,7 +13,7 @@ export default async function GanttPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <h1>{t("timelineTitle")}</h1>
-      <p className="muted">{t("ganttIntro")}</p>
+      <p className={`muted${runs.length ? " timeline-intro" : ""}`}>{t("ganttIntro")}</p>
       {Number.isInteger(skippedCount) && skippedCount > 0 && <p className="notice">{t("skippedAlready", { n: skippedCount })}</p>}
       <Board
         runs={runs}

@@ -4,7 +4,7 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import type { SplitSpec } from "@planrail/schedule";
+import { splitTree, type SplitSpec } from "@planrail/schedule";
 import { db } from "../server/db";
 import { AppError } from "../server/errors";
 import { addItem, deleteItem, deleteRun, linkItems, moveItem, rebaseline, resizeItem, restoreDates, setNote, unlinkItems, updateItem, updateRun, type DateSnapshot, type MoveResult } from "../server/runs";
@@ -53,12 +53,27 @@ export async function setLanguageAction(data: FormData): Promise<void> {
   refresh();
 }
 
-export type PreviewState = { ok: true; count: number; titles: string[] } | { ok: false; error: MessageKey };
+export type PreviewState = { ok: true; count: number; shown: number; lines: { title: string; depth: number; phase: boolean }[] } | { ok: false; error: MessageKey };
 
 export async function previewAction(input: { outlineText: string; split: SplitSpec }): Promise<PreviewState> {
   try {
     const p = previewTemplate(String(input.outlineText), input.split);
-    return { ok: true, count: p.units.length, titles: p.units.slice(0, 50).map((u) => u.title) };
+    const tree = splitTree(p.nodes, input.split);
+    const lines: { title: string; depth: number; phase: boolean }[] = [];
+    const listed = new Set<string>();
+    const depthOf = (id: string | null): number => (id === null ? 0 : 1 + depthOf(tree.phases.find((x) => x.id === id)?.parentId ?? null));
+    const openPhase = (id: string | null) => {
+      const phase = tree.phases.find((x) => x.id === id);
+      if (!phase || listed.has(phase.id)) return;
+      openPhase(phase.parentId);
+      listed.add(phase.id);
+      lines.push({ title: phase.title, depth: depthOf(phase.parentId), phase: true });
+    };
+    for (const u of tree.units.slice(0, 50)) {
+      openPhase(u.parentId);
+      lines.push({ title: u.title, depth: depthOf(u.parentId), phase: false });
+    }
+    return { ok: true, count: p.units.length, shown: Math.min(50, tree.units.length), lines };
   } catch (e) {
     return { ok: false, ...known(e) };
   }

@@ -21,17 +21,19 @@ export function ApplyDialog({ templates, projects, labels, locale, onClose }: { 
   const tpl = templates.find((t) => t.id === templateId);
   return (
     <div className="panel" role="dialog" aria-label={labels.assign} data-testid="apply-dialog" onKeyDown={(e) => e.key === "Escape" && onClose()}>
-      <h2>{labels.assign}</h2>
+      <div className="panel-head">
+        <h2>{labels.assign}</h2>
+        <button type="button" className="link x" aria-label={labels.close} title={labels.close} onClick={onClose}>×</button>
+      </div>
       <p className="muted">{labels.applyHelp}</p>
       {!tpl ? (
         <>
           <p>{labels.noTemplates}</p>
           <p><Link className="button" href="/templates/new">{labels.newTemplate}</Link></p>
-          <button type="button" className="secondary" onClick={onClose}>{labels.close}</button>
         </>
       ) : (
         <form className="stack" onSubmit={(e) => { e.preventDefault(); const data = new FormData(e.currentTarget); startTransition(() => formAction(data)); }}>
-          <label>{labels.templates}
+          <label>{labels.template}
             <select name="templateId" value={templateId} onChange={(e) => setTemplate(e.target.value)}>
               {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
@@ -45,18 +47,17 @@ export function ApplyDialog({ templates, projects, labels, locale, onClose }: { 
               <button type="button" className="link" onClick={() => setPicked(new Set(projects.map((p) => p.id)))}>{labels.selectAll}</button>
             </fieldset>
           )}
-          <label>{labels.newProjects}<textarea name="newNames" rows={2} value={names} onChange={(e) => setNames(e.target.value)} /></label>
+          <label>{labels.newProjects}<textarea name="newNames" rows={5} value={names} onChange={(e) => setNames(e.target.value)} /></label>
           <div className="row">
             <label>{labels.startDate}<input type="date" name="startDate" required value={start} onChange={(e) => setStart(e.target.value)} /></label>
             <label>{labels.endDate}<input type="date" name="endDate" required value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} /></label>
           </div>
-          <label>{labels.holidays}<input name="holidays" value={holidays} placeholder="2026-12-25, 2027-01-01" onChange={(e) => setHolidays(e.target.value)} /><small className="muted">{labels.holidaysHelp}</small></label>
           <WorkDays key={tpl.id} locale={locale} legend={labels.workDays} selected={tpl.workDays} />
-          <label className="inline"><input type="checkbox" name="again" /> {labels.applyAgain}</label>
+          <label>{labels.holidays}<input name="holidays" value={holidays} placeholder="2026-12-25, 2027-01-01" onChange={(e) => setHolidays(e.target.value)} /><small className="muted">{labels.holidaysHelp}</small></label>
+          {projects.length > 0 && <label className="inline"><input type="checkbox" name="again" /> {labels.applyAgain}</label>}
           {state.error && <p role="alert" className="error">{labels[state.error]}</p>}
           <div className="row">
             <button type="submit" disabled={pending || (picked.size === 0 && names.trim() === "")}>{labels.assign}</button>
-            <button type="button" className="secondary" onClick={onClose}>{labels.close}</button>
           </div>
         </form>
       )}

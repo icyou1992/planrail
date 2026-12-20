@@ -3,7 +3,7 @@
 import { startTransition, useActionState, useState, type ReactNode } from "react";
 import { updateRunAction, type FormState } from "../../../actions";
 
-type Props = { runId: string; startDate: string; endDate: string; holidays: string; children: ReactNode; labels: Record<"start" | "end" | "holidays" | "save" | "saved" | "error" | "overflowNote" | "redistributeConflict", string> };
+type Props = { runId: string; startDate: string; endDate: string; holidays: string; children: ReactNode; labels: Record<"start" | "end" | "holidays" | "holidaysExample" | "save" | "saved" | "error" | "overflowNote" | "redistributeConflict", string> };
 
 export function SettingsForm(p: Props) {
   const [state, formAction, pending] = useActionState(updateRunAction, {} as FormState);
@@ -17,8 +17,8 @@ export function SettingsForm(p: Props) {
         <label>{p.labels.start}<input type="date" name="startDate" required value={start} onChange={(e) => setStart(e.target.value)} /></label>
         <label>{p.labels.end}<input type="date" name="endDate" required min={start} value={end} onChange={(e) => setEnd(e.target.value)} /></label>
       </div>
-      <label>{p.labels.holidays}<input name="holidays" value={holidays} onChange={(e) => setHolidays(e.target.value)} /></label>
       {p.children}
+      <label>{p.labels.holidays}<input name="holidays" placeholder={p.labels.holidaysExample} value={holidays} onChange={(e) => setHolidays(e.target.value)} /></label>
       {state.error && <p role="alert" className="error">{p.labels.error}</p>}
       {state.saved && <p role="status" className="notice">{p.labels.saved}</p>}
       {state.warnings?.map((w) => <p key={w} className="notice">{p.labels[w as "overflowNote" | "redistributeConflict"]}</p>)}

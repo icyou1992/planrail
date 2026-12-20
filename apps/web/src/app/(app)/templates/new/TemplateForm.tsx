@@ -35,7 +35,7 @@ export function TemplateForm({ labels, initial }: Props) {
       else if (res?.saved) setMessage({ error: false, text: labels.saved ?? "" });
     });
 
-  const hidden = preview && preview.ok ? preview.count - preview.titles.length : 0;
+  const hidden = preview && preview.ok ? preview.count - preview.shown : 0;
 
   return (
     <div className="stack card">
@@ -56,6 +56,8 @@ export function TemplateForm({ labels, initial }: Props) {
         <textarea value={outlineText} onChange={(e) => { setOutlineText(e.target.value); changed(); }} name="outline" rows={12} spellCheck={false} />
         <small className="muted">{labels.outlineHelp}</small>
       </label>
+      <details open={mode !== "level" || level !== 3 ? true : undefined}>
+        <summary>{labels.advancedSplit}</summary>
       <fieldset className="row">
         <legend>{labels.splitMode}</legend>
         <label className="inline"><input type="radio" name="mode" checked={mode === "level"} onChange={() => { setMode("level"); changed(); }} /> {labels.splitLevel}</label>
@@ -67,6 +69,7 @@ export function TemplateForm({ labels, initial }: Props) {
         <label className="inline"><input type="radio" name="mode" checked={mode === "equal"} onChange={() => { setMode("equal"); changed(); }} /> {labels.splitEqual}</label>
         <input aria-label={labels.parts} type="number" min={1} max={200} value={count} disabled={mode !== "equal"} onChange={(e) => { setCount(Number(e.target.value)); changed(); }} style={{ width: "5rem" }} />
       </fieldset>
+      </details>
       <div className="row">
         <button type="button" className="secondary" onClick={runPreview} disabled={pending || outlineText.trim() === ""}>{labels.preview}</button>
         <button type="button" onClick={save} disabled={pending || name.trim() === "" || outlineText.trim() === ""}>{labels.save}</button>
@@ -75,7 +78,7 @@ export function TemplateForm({ labels, initial }: Props) {
       {preview && preview.ok && (
         <section aria-label="preview" data-testid="preview">
           <p><strong>{(labels.unitsPreview ?? "").replace("{n}", String(preview.count))}</strong></p>
-          <ol className="list">{preview.titles.map((x, i) => <li key={i}>{x}</li>)}</ol>
+          <ul className="list">{preview.lines.map((l, i) => <li key={i} style={{ paddingLeft: l.depth * 20 }}>{l.phase ? <strong>{l.title}</strong> : l.title}</li>)}</ul>
           {hidden > 0 && <p className="muted">{(labels.moreUnits ?? "").replace("{n}", String(hidden))}</p>}
         </section>
       )}
