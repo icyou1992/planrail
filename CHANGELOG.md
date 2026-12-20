@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.1.1 (2026-12-20)
 
 Usability pass, checked against screenshots.
 

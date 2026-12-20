@@ -4,6 +4,8 @@ Run the same project template for many customers, and give each project a link t
 
 [한국어](README.ko.md)
 
+![One Gantt chart with every customer project, progress and slipped work](docs/gantt.png)
+
 Planrail is a small self-hosted tool for repeatable projects (customer onboarding, implementation, coaching). It borrows OpenProject's words (project templates, projects, Gantt chart), and calls a work package a "step".
 
 - Paste an outline (table of contents, phase list, checklist) to make a project template.
@@ -13,6 +15,10 @@ Planrail is a small self-hosted tool for repeatable projects (customer onboardin
 - Add milestones, steps and phases; click to edit; undo a move. Search, zoom by days or weeks.
 - Compare with the original plan: the first dates stay as a grey bar, with the number of working days gained or lost. Track progress in percent, rolled up per phase and project.
 - Create a read-only link per project: a Gantt chart and list with titles, dates and progress (the original plan only if you choose). Internal notes, other projects and the template name are not in the response. Links expire and can be revoked.
+
+### What the customer sees
+
+![Read-only progress page sent to a customer](docs/share.png)
 
 ### Using the chart
 

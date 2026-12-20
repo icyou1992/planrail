@@ -1,7 +1,7 @@
 {
   "name": "planrail",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Assign one plan template to many targets, adjust each schedule, see every timeline on one screen.",
   "scripts": {
     "test": "pnpm -r test",
